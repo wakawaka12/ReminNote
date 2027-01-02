@@ -14,6 +14,9 @@ SYNC_HOST=127.0.0.1
 SYNC_PORT=18770
 SYNC_DATA_DIR=./data
 SYNC_TOKEN=replace-with-a-random-token-at-least-16-chars
+SYNC_TRUST_PROXY=1               # 仅在 Nginx 等可信反代后开启
+SYNC_CORS_ORIGIN=*               # 可选，限制允许跨域来源
+SYNC_MAX_ATTACHMENTS_BYTES=209715200
 ```
 
 ## 启动与测试

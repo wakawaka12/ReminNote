@@ -155,8 +155,8 @@ export class WinForegroundWatcher {
 
     child.on('exit', () => {
       if (this.child === child) this.child = null
-      if (this.stopped || this.restarts >= 3) return
-      const delay = 2000 * Math.pow(2, this.restarts)
+      if (this.stopped) return
+      const delay = Math.min(30_000, 2000 * Math.pow(2, Math.min(this.restarts, 4)))
       this.restarts += 1
       this.restartTimer = setTimeout(() => {
         this.restartTimer = null

@@ -96,6 +96,9 @@ interface ReminNoteNativePlugin {
   ackPendingNativeActions(opts: { count: number }): Promise<{ ok: boolean }>
   consumePendingShare(): Promise<PendingSharePayload & { hasShare: boolean }>
   consumeOpenCaptureFlag(): Promise<{ openCapture: boolean }>
+  consumeOpenTab(): Promise<{ tab: string }>
+  saveSecret(opts: { key: string; value: string }): Promise<{ ok: boolean }>
+  getSecrets(): Promise<{ secretsJson: string }>
   getPermissionHealth(): Promise<PermissionHealth>
   requestNotificationPermission(): Promise<{ granted: boolean }>
   openPermissionSettings(opts: {
@@ -190,6 +193,42 @@ export async function consumeOpenCaptureFlag(): Promise<boolean> {
     return Boolean(res?.openCapture)
   } catch {
     return false
+  }
+}
+
+export async function consumeOpenTab(): Promise<string | null> {
+  if (!isAndroidNative()) return null
+  try {
+    const res = await NativePlugin.consumeOpenTab()
+    return res?.tab ? res.tab : null
+  } catch {
+    return null
+  }
+}
+
+export async function saveNativeSecret(key: string, value: string): Promise<void> {
+  if (!isAndroidNative() || !key) return
+  try {
+    await NativePlugin.saveSecret({ key, value })
+  } catch {
+    // 忽略受限环境写入异常
+  }
+}
+
+export async function getNativeSecrets(): Promise<Record<string, string>> {
+  if (!isAndroidNative()) return {}
+  try {
+    const res = await NativePlugin.getSecrets()
+    if (!res?.secretsJson) return {}
+    const parsed = JSON.parse(res.secretsJson)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out: Record<string, string> = {}
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string') out[k] = v
+    }
+    return out
+  } catch {
+    return {}
   }
 }
 

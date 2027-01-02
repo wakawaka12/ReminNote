@@ -20,6 +20,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
     public static final String ACTION_COMPLETE_TASK = BuildConfig.APPLICATION_ID + ".ACTION_COMPLETE_TASK";
     public static final String ACTION_SNOOZE_TASK = BuildConfig.APPLICATION_ID + ".ACTION_SNOOZE_TASK";
     public static final String ACTION_MUTE_ALLDAY = BuildConfig.APPLICATION_ID + ".ACTION_MUTE_ALLDAY";
+    public static final String EXTRA_OPEN_TAB = "open_tab";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -50,6 +51,14 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
         }
 
         if (ACTION_COMPLETE_TASK.equals(action)) {
+            String openTab = intent.getStringExtra(EXTRA_OPEN_TAB);
+            if (openTab != null && !openTab.isEmpty()) {
+                Intent openIntent = new Intent(context, MainActivity.class);
+                openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                openIntent.putExtra(EXTRA_OPEN_TAB, openTab);
+                context.startActivity(openIntent);
+                return;
+            }
             String taskId = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID);
             if (taskId == null || taskId.isEmpty()) return;
 
@@ -73,6 +82,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
         if (ACTION_MUTE_ALLDAY.equals(action)) {
             String workDate = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_ALLDAY_DATE);
             if (workDate == null || workDate.isEmpty()) return;
+            ReminNoteAlarmScheduler.cancelAllDayNormalAlarms(context, workDate);
             showToast(context, "今日全天普通提醒已静默");
             try {
                 JSONObject pending = new JSONObject();

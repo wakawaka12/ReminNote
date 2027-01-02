@@ -14,7 +14,8 @@ import {
   SunMoon,
   Tv
 } from 'lucide-react'
-import { decodeSyncPairingCode, type SyncPairingPayload } from '@shared/sync'
+import { parseDayBoundaryHour } from '@shared/date'
+import { decodeSyncPairingCode, normalizeSyncServerUrl, type SyncPairingPayload } from '@shared/sync'
 import type { AllDayReminderInterval, AnimeCollectionStatus, CloudSyncMode } from '@shared/types'
 import { useBackHandler } from '../lib/backHandler'
 import { MobileTimePickerButton } from './MobilePickers'
@@ -97,7 +98,7 @@ export function SettingsTab({
       : settings['cloudSyncToken'] && !settings['cloudSyncWebdavUrl']
         ? 'server'
         : 'webdav'
-  const dayBoundary = Number(settings['dayBoundaryHour'] ?? 4)
+  const dayBoundary = parseDayBoundaryHour(settings['dayBoundaryHour'], 4)
   const quietEnabled = settings['quietEnabled'] === '1'
   const quietStart = settings['quietStart'] || '23:30'
   const quietEnd = settings['quietEnd'] || '08:00'
@@ -328,22 +329,34 @@ export function SettingsTab({
               <div className="flex gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() =>
-                    void (syncMode === 'webdav'
-                      ? onApplyPairing({
-                          v: 2,
-                          mode: 'webdav',
-                          webdavUrl: davUrlDraft,
-                          webdavUsername: davUserDraft,
-                          webdavPassword: davPassDraft
-                        })
-                      : onApplyPairing({
-                          v: 2,
-                          mode: 'server',
-                          serverUrl: urlDraft,
-                          token: tokenDraft
-                        }))
-                  }
+                  onClick={() => {
+                    if (syncMode === 'webdav') {
+                      const cleanUrl = normalizeSyncServerUrl(davUrlDraft)
+                      if (!cleanUrl || !davUserDraft.trim() || !davPassDraft) {
+                        onToast('请填写有效 HTTPS/局域网地址及账号密码')
+                        return
+                      }
+                      void onApplyPairing({
+                        v: 2,
+                        mode: 'webdav',
+                        webdavUrl: cleanUrl,
+                        webdavUsername: davUserDraft.trim(),
+                        webdavPassword: davPassDraft
+                      })
+                    } else {
+                      const cleanUrl = normalizeSyncServerUrl(urlDraft)
+                      if (!cleanUrl || tokenDraft.trim().length < 16) {
+                        onToast('请填写有效 HTTPS/局域网地址及 16 位以上 Token')
+                        return
+                      }
+                      void onApplyPairing({
+                        v: 2,
+                        mode: 'server',
+                        serverUrl: cleanUrl,
+                        token: tokenDraft.trim()
+                      })
+                    }
+                  }}
                   className="h-8 px-3 rounded-lg font-semibold"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 >

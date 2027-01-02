@@ -223,6 +223,119 @@ test('sync-server end-to-end: auth, sync LWW, tombstone, quick-action, attachmen
   assert.equal(reviveData.changes.anime.length, 0)
 })
 
+test('sync-server security: bangumiToken stripped, malformed URI 400, future timestamp clamped, quota 507, trustProxy=false', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rn-sync-sec-'))
+  const ctx = await createSyncServer({
+    dataDir: dir,
+    token: TEST_TOKEN,
+    trustProxy: false,
+    maxAttachmentsBytes: MINI_PNG.length + 10
+  })
+  await new Promise((r) => ctx.server.listen(0, '127.0.0.1', r))
+  const { port } = ctx.server.address()
+  const base = `http://127.0.0.1:${port}`
+  const headers = {
+    Authorization: `Bearer ${TEST_TOKEN}`,
+    'Content-Type': 'application/json',
+    'X-Forwarded-For': '203.0.113.9'
+  }
+  t.after(async () => {
+    await ctx.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  // 非法编码 URI 返回 400 而非 500
+  const badUri = await fetch(`${base}/api/attachments/%E0%A4%A`, {
+    headers: { Authorization: `Bearer ${TEST_TOKEN}` }
+  })
+  assert.equal(badUri.status, 400)
+
+  // bangumiToken 被拒绝进入跨端同步；超前时间戳被钳位
+  const farFuture = Date.now() + 365 * 24 * 3600 * 1000
+  const syncRes = await fetch(`${base}/api/sync`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      deviceId: 'sec-dev',
+      cursor: 0,
+      changes: {
+        tasks: [
+          {
+            id: 't-future',
+            title: '时钟攻击',
+            kind: 'anytime',
+            workDate: '2027-01-03',
+            status: 'open',
+            createdAt: farFuture,
+            updatedAt: farFuture
+          }
+        ],
+        notes: [],
+        anime: [],
+        tombstones: [],
+        settings: [{ key: 'bangumiToken', value: 'secret-should-not-sync', updatedAt: Date.now() }]
+      }
+    })
+  })
+  assert.equal(syncRes.status, 200)
+  const syncData = await syncRes.json()
+  assert.equal(syncData.changes.settings.some((s) => s.key === 'bangumiToken'), false)
+  const clamped = syncData.changes.tasks.find((t) => t.id === 't-future')
+  assert.ok(clamped && clamped.updatedAt <= Date.now() + 6 * 60_000)
+
+  // 配额上限测试：第 1 张孤儿 PNG 成功，第 2 张触发孤儿清理后仍可写入，或引用满后返回 507
+  const put1 = await fetch(`${base}/api/attachments/orphan.png`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    body: MINI_PNG
+  })
+  assert.equal(put1.status, 200)
+
+  const refTaskRes = await fetch(`${base}/api/sync`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      deviceId: 'sec-dev',
+      cursor: syncData.cursor,
+      changes: {
+        tasks: [
+          {
+            id: 't-ref',
+            title: '引用附件',
+            kind: 'anytime',
+            workDate: '2027-01-03',
+            imagePath: 'keep.png',
+            status: 'open',
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          }
+        ],
+        notes: [],
+        anime: [],
+        tombstones: [],
+        settings: []
+      }
+    })
+  })
+  assert.equal(refTaskRes.status, 200)
+
+  // 上传 keep.png：会自动清理未引用的 orphan.png 后腾出空间成功
+  const putKeep = await fetch(`${base}/api/attachments/keep.png`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    body: MINI_PNG
+  })
+  assert.equal(putKeep.status, 200)
+
+  // 再上传超额新图（keep.png 已被引用不能删）-> 507
+  const putOver = await fetch(`${base}/api/attachments/over.png`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+    body: MINI_PNG
+  })
+  assert.equal(putOver.status, 507)
+})
+
 test('sync-server legacy SQLite schema auto-migrates missing columns', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rn-sync-legacy-'))
   const dbPath = join(dir, 'sync.sqlite')

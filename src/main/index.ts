@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -29,7 +29,7 @@ import {
   shouldAutoMoveAiringToBacklog
 } from '../shared/anime'
 import { BUBBLE_ORB_PAD, BUBBLE_WIN_SIZE } from '../shared/bubble'
-import { formatShortWorkDate, getWorkDate } from '../shared/date'
+import { formatShortWorkDate, getWorkDate, parseDayBoundaryHour } from '../shared/date'
 import { parseCaptureInput } from '../shared/nlp'
 import {
   DEFAULT_PET_HIT_BOX,
@@ -678,6 +678,7 @@ let savedBubblePos: BubblePos | null = null
 let savedPetPos: BubblePos | null = null
 let loadedPetSkins: LoadedPetSkin[] = []
 let winWatcher: WinForegroundWatcher | null = null
+let lastWinWatcherSampleAt = 0
 let bubbleDragging = false
 let bubbleDragMoved = false
 let bubbleDragStartCursorX = 0
@@ -1192,6 +1193,7 @@ function clampWidgetsToDisplays(): void {
 }
 
 function handleForegroundSample(sample: WinForegroundSample): void {
+  lastWinWatcherSampleAt = Date.now()
   state.lastFullscreen = {
     stateCode: sample.stateCode,
     label: sample.isFullscreen ? '全屏应用占用' : '正常桌面',
@@ -1553,10 +1555,18 @@ function muteAllDayAlertToday(item: AlertItem): void {
   }
 }
 
+async function getFullscreenStateCached(): Promise<AppState['lastFullscreen']> {
+  if (winWatcher && lastWinWatcherSampleAt > 0 && Date.now() - lastWinWatcherSampleAt < 6500) {
+    return state.lastFullscreen
+  }
+  const info = await queryFullscreenState()
+  state.lastFullscreen = info
+  return info
+}
+
 async function flushDeferredAlerts(toastLabel: string): Promise<void> {
   if (state.deferredAlerts.length === 0) return
-  const fsInfo = await queryFullscreenState()
-  state.lastFullscreen = fsInfo
+  const fsInfo = await getFullscreenStateCached()
   if (fsInfo.isFullscreen) {
     startFullscreenWatcher()
     broadcast()
@@ -1599,8 +1609,7 @@ async function deliverOrDeferAlert(item: AlertItem, normalToast?: string): Promi
     broadcast()
     return
   }
-  const fsInfo = await queryFullscreenState()
-  state.lastFullscreen = fsInfo
+  const fsInfo = await getFullscreenStateCached()
   if (fsInfo.isFullscreen) {
     state.deferredAlerts.push(item)
     showToast('检测到全屏应用，提醒已静默排队')
@@ -1615,8 +1624,7 @@ async function deliverOrDeferAlert(item: AlertItem, normalToast?: string): Promi
 function startFullscreenWatcher(): void {
   if (fsPollTimer) return
   fsPollTimer = setInterval(async () => {
-    const info = await queryFullscreenState()
-    state.lastFullscreen = info
+    const info = await getFullscreenStateCached()
     if (!info.isFullscreen) {
       if (fsPollTimer) {
         clearInterval(fsPollTimer)
@@ -1805,8 +1813,7 @@ function loadSettingsFromDb(): void {
   const op = Number(saved['opacity'])
   if (Number.isFinite(op) && op >= 30 && op <= 75) state.opacity = Math.round(op)
   state.muted = saved['muted'] === '1'
-  const bh = Number(saved['dayBoundaryHour'])
-  if (Number.isFinite(bh) && bh >= 0 && bh <= 6) state.dayBoundaryHour = Math.round(bh)
+  state.dayBoundaryHour = parseDayBoundaryHour(saved['dayBoundaryHour'], 4)
   state.quietEnabled = saved['quietEnabled'] === '1'
   if (saved['quietStart'] && /^\d{2}:\d{2}$/.test(saved['quietStart'])) {
     state.quietStart = saved['quietStart']
@@ -1821,7 +1828,11 @@ function loadSettingsFromDb(): void {
     state.quietEnd
   )
   state.bangumiUsername = saved['bangumiUsername'] ?? ''
-  bangumiToken = saved['bangumiToken'] ?? ''
+  const rawBgmToken = saved['bangumiToken'] ?? ''
+  bangumiToken = decryptSecret(rawBgmToken)
+  if (rawBgmToken && !rawBgmToken.startsWith('enc:') && bangumiToken && db) {
+    db.setSetting('bangumiToken', encryptSecret(bangumiToken))
+  }
   state.hasBangumiToken = Boolean(bangumiToken)
   if (saved['bangumiSyncTypes']) {
     const valid = saved['bangumiSyncTypes']
@@ -3219,13 +3230,15 @@ function registerIpc(): void {
         db?.setSetting('bangumiToken', '')
       } else if (typeof payload.token === 'string' && payload.token.trim()) {
         bangumiToken = payload.token.trim()
-        db?.setSetting('bangumiToken', bangumiToken)
+        db?.setSetting('bangumiToken', encryptSecret(bangumiToken))
       }
       if (Array.isArray(payload.syncTypes) && payload.syncTypes.length > 0) {
         state.bangumiSyncTypes = payload.syncTypes
         db?.setSetting('bangumiSyncTypes', payload.syncTypes.join(','))
       }
       state.hasBangumiToken = Boolean(bangumiToken)
+      broadcast()
+      scheduleCloudSync()
       showToast('Bangumi 配置已保存')
     }
   )
@@ -3513,25 +3526,11 @@ function registerIpc(): void {
 
   ipcMain.handle('endpoints:save', (_e, payload: Partial<PublicEndpointsConfig>) => {
     if (!dataPaths) return getPublicEndpoints()
-    const safeEndpoint = (raw: string | null | undefined): string | null => {
-      const normalized = normalizeHttpBaseUrl(raw)
-      if (!normalized) return null
-      try {
-        const u = new URL(normalized)
-        const h = u.hostname.toLowerCase()
-        if (u.protocol === 'http:' && h !== 'localhost' && h !== '127.0.0.1' && !h.startsWith('192.168.') && !h.startsWith('10.')) {
-          return null
-        }
-        return normalized
-      } catch {
-        return null
-      }
-    }
     const clean: PublicEndpointsConfig = {
-      bangumiApiProxyBase: safeEndpoint(payload.bangumiApiProxyBase),
-      bangumiWebProxyBase: safeEndpoint(payload.bangumiWebProxyBase),
-      bangumiImgProxyPrefix: safeEndpoint(payload.bangumiImgProxyPrefix),
-      bangumiScheduleMapUrl: safeEndpoint(payload.bangumiScheduleMapUrl)
+      bangumiApiProxyBase: normalizeHttpBaseUrl(payload.bangumiApiProxyBase),
+      bangumiWebProxyBase: normalizeHttpBaseUrl(payload.bangumiWebProxyBase),
+      bangumiImgProxyPrefix: normalizeHttpBaseUrl(payload.bangumiImgProxyPrefix),
+      bangumiScheduleMapUrl: normalizeHttpBaseUrl(payload.bangumiScheduleMapUrl)
     }
     const endpointsPath = join(dataPaths.rootDir, 'endpoints.json')
     const hasAny = Boolean(
@@ -4360,8 +4359,14 @@ if (!gotLock) {
       }
       if (parsed.hostname === 'pet-builtin' || parsed.hostname === 'pet-user') {
         const parts = parsed.pathname.replace(/^\/+/, '').split('/')
-        const skinId = decodeURIComponent(parts[0] ?? '')
-        const relFile = parts.slice(1).map((p) => decodeURIComponent(p)).join('/')
+        let skinId = ''
+        let relFile = ''
+        try {
+          skinId = decodeURIComponent(parts[0] ?? '')
+          relFile = parts.slice(1).map((p) => decodeURIComponent(p)).join('/')
+        } catch {
+          return new Response('Bad Request', { status: 400 })
+        }
         if (!isSafeSkinId(skinId) || !relFile) {
           return new Response('Bad Request', { status: 400 })
         }
@@ -4381,12 +4386,27 @@ if (!gotLock) {
         headers.set('X-Content-Type-Options', 'nosniff')
         return new Response(resp.body, { status: resp.status, headers })
       }
-      const safeName = basename(decodeURIComponent(parsed.pathname))
+      let safeName = ''
+      try {
+        safeName = basename(decodeURIComponent(parsed.pathname))
+      } catch {
+        return new Response('Bad Request', { status: 400 })
+      }
       if (!safeName || !/\.(png|jpe?g|webp|gif)$/i.test(safeName)) {
         return new Response('Bad Request', { status: 400 })
       }
       const filePath = join(dataPaths.attachmentsDir, safeName)
       if (!existsSync(filePath)) return new Response('Not Found', { status: 404 })
+      try {
+        const realRoot = realpathSync(dataPaths.attachmentsDir)
+        const realTarget = realpathSync(filePath)
+        const prefix = realRoot.endsWith('\\') || realRoot.endsWith('/') ? realRoot : `${realRoot}${process.platform === 'win32' ? '\\' : '/'}`
+        if (!realTarget.startsWith(prefix)) {
+          return new Response('Forbidden', { status: 403 })
+        }
+      } catch {
+        return new Response('Not Found', { status: 404 })
+      }
       const resp = await net.fetch(pathToFileURL(filePath).href)
       const headers = new Headers(resp.headers)
       headers.set('X-Content-Type-Options', 'nosniff')

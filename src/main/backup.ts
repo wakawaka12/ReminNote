@@ -61,6 +61,16 @@ export function runDailyBackup(
       // 忽略单份旧备份清理失败，不阻断主流程
     }
   }
+  // 清理异常退出残留的 .tmp 备份临时文件
+  for (const name of readdirSync(backupsDir)) {
+    if (name.includes('.tmp')) {
+      try {
+        unlinkSync(join(backupsDir, name))
+      } catch {
+        // 忽略
+      }
+    }
+  }
 
   return getBackupInfo(backupsDir)
 }

@@ -136,6 +136,36 @@ public class ReminNoteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void consumeOpenTab(PluginCall call) {
+        String tab = ReminNoteStore.pendingOpenTab;
+        ReminNoteStore.pendingOpenTab = null;
+        JSObject ret = new JSObject();
+        ret.put("tab", tab == null ? "" : tab);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void saveSecret(PluginCall call) {
+        String key = call.getString("key", "");
+        String value = call.getString("value", "");
+        if (key == null || key.isEmpty()) {
+            call.reject("Missing key");
+            return;
+        }
+        ReminNoteStore.saveSecret(getContext(), key, value);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getSecrets(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("secretsJson", ReminNoteStore.getSecretsJson(getContext()).toString());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void getPermissionHealth(PluginCall call) {
         Context ctx = getContext();
         boolean notifGranted = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
@@ -413,7 +443,7 @@ public class ReminNoteNativePlugin extends Plugin {
         }
         try {
             String host = Uri.parse(url).getHost();
-            if (host == null || host.isEmpty() || "169.254.169.254".equals(host)) {
+            if (host == null || isBlockedMetadataHost(host)) {
                 call.reject("Blocked host");
                 return;
             }
@@ -489,5 +519,16 @@ public class ReminNoteNativePlugin extends Plugin {
                 call.reject(e.getMessage() == null ? "Network error" : e.getMessage());
             }
         });
+    }
+
+    private static boolean isBlockedMetadataHost(String rawHost) {
+        if (rawHost == null) return true;
+        String h = rawHost.trim().toLowerCase(Locale.ROOT);
+        if (h.startsWith("[") && h.endsWith("]")) {
+            h = h.substring(1, h.length() - 1);
+        }
+        if (h.isEmpty() || "0.0.0.0".equals(h) || "::".equals(h)) return true;
+        if (h.startsWith("169.254.") || h.startsWith("::ffff:169.254.")) return true;
+        return h.startsWith("fe80:") || h.startsWith("fc00:") || h.startsWith("fd");
     }
 }

@@ -72,6 +72,9 @@ public class ReminNoteAlarmReceiver extends BroadcastReceiver {
 
         Intent openApp = new Intent(context, MainActivity.class);
         openApp.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if ("anime".equals(channelKey)) {
+            openApp.putExtra(ReminNoteActionReceiver.EXTRA_OPEN_TAB, "anime");
+        }
         PendingIntent contentPi = PendingIntent.getActivity(
                 context,
                 id,

@@ -193,7 +193,7 @@ public final class ReminNoteAlarmScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         scheduleSingle(ctx, am, triggerAt, pi, urgent);
-        ReminNoteStore.trackScheduledAlarmId(ctx, snoozeId);
+        ReminNoteStore.addSnoozeAlarm(ctx, snoozeId, taskId, triggerAt);
     }
 
     public static void cancelTaskAlarms(Context ctx, String taskId) {
@@ -207,21 +207,48 @@ public final class ReminNoteAlarmScheduler {
                 if (item == null || !taskId.equals(item.optString("taskId", ""))) continue;
                 int id = item.optInt("id", -1);
                 if (id < 0) continue;
-                for (int cancelId : new int[]{id, ((Math.abs(id + 7777)) % 199_999_900) + 100}) {
-                    Intent cancelIntent = new Intent(ctx, ReminNoteAlarmReceiver.class);
-                    PendingIntent pi = PendingIntent.getBroadcast(
-                            ctx,
-                            cancelId,
-                            cancelIntent,
-                            PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
-                    );
-                    if (pi != null) {
-                        am.cancel(pi);
-                        pi.cancel();
-                    }
-                }
+                cancelSingleAlarmId(ctx, am, id);
+                cancelSingleAlarmId(ctx, am, ((Math.abs(id + 7777)) % 199_999_900) + 100);
+            }
+            JSONArray snoozeIds = ReminNoteStore.removeSnoozeAlarmsForTask(ctx, taskId);
+            for (int i = 0; i < snoozeIds.length(); i++) {
+                int sid = snoozeIds.optInt(i, -1);
+                if (sid >= 0) cancelSingleAlarmId(ctx, am, sid);
             }
         } catch (Exception ignored) {
+        }
+    }
+
+    public static void cancelAllDayNormalAlarms(Context ctx, String workDate) {
+        if (workDate == null || workDate.isEmpty()) return;
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            JSONArray list = new JSONArray(ReminNoteStore.getAlarmsJson(ctx));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item == null) continue;
+                if (item.optBoolean("urgent", false)) continue;
+                if (!"allday".equals(item.optString("channel", ""))) continue;
+                if (!workDate.equals(item.optString("allDayWorkDate", ""))) continue;
+                int id = item.optInt("id", -1);
+                if (id >= 0) cancelSingleAlarmId(ctx, am, id);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void cancelSingleAlarmId(Context ctx, AlarmManager am, int id) {
+        Intent cancelIntent = new Intent(ctx, ReminNoteAlarmReceiver.class);
+        PendingIntent pi = PendingIntent.getBroadcast(
+                ctx,
+                id,
+                cancelIntent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+        );
+        if (pi != null) {
+            am.cancel(pi);
+            pi.cancel();
         }
     }
 

@@ -8,7 +8,7 @@
     <color name="widget_row_urgent_stroke">#55F87171</color>
     <color name="widget_text_primary">#F4F4F5</color>
     <color name="widget_text_secondary">#A1A1AA</color>
-    <color name="widget_text_muted">#71717A</color>
+    <color name="widget_text_muted">#A1A1AA</color>
     <color name="widget_accent">#F59E0B</color>
     <color name="widget_accent_soft">#2BF59E0B</color>
     <color name="widget_urgent">#F87171</color>

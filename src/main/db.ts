@@ -1461,6 +1461,7 @@ export class ReminNoteDb {
               break
             }
             this.db.prepare('DELETE FROM anime_subscriptions WHERE id = ?').run(dup.id)
+            this.recordSyncTombstone('anime', dup.id, Math.max(nowMs, item.updatedAt))
             this.clearReminderState('anime', dup.id)
           }
           if (skipIncoming) continue

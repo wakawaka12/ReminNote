@@ -93,6 +93,10 @@ public class ReminNoteWidgetService extends RemoteViewsService {
                 Intent fillIn = new Intent();
                 fillIn.putExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID, taskId);
                 rv.setOnClickFillInIntent(R.id.widget_item_check, fillIn);
+            } else {
+                Intent openAnimeFillIn = new Intent();
+                openAnimeFillIn.putExtra(ReminNoteActionReceiver.EXTRA_OPEN_TAB, "anime");
+                rv.setOnClickFillInIntent(R.id.widget_item_row, openAnimeFillIn);
             }
             return rv;
         }

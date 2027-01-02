@@ -651,6 +651,14 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
     () => state.anime.filter((a) => a.collectionStatus === 'watching' && a.mode === 'airing'),
     [state.anime]
   )
+  const todayAiringAnime = useMemo(() => {
+    const [y, m, d] = state.todayWorkDate.split('-').map(Number)
+    const todayDow = new Date(y, (m || 1) - 1, d || 1).getDay()
+    return airingAnime
+      .map((a) => ({ item: a, slot: computeSubReadySlot(a.weekday, a.airTime, a.subOffsetMin) }))
+      .filter((entry) => entry.slot.readyWeekday === todayDow)
+      .sort((a, b) => a.slot.readyTime.localeCompare(b.slot.readyTime))
+  }, [airingAnime, state.todayWorkDate])
   const backlogAnime = useMemo(
     () => state.anime.filter((a) => a.collectionStatus === 'watching' && a.mode === 'backlog'),
     [state.anime]
@@ -1835,6 +1843,60 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                 )}
               </div>
 
+              {/* 今日新番快捷条（追番主线首屏露出） */}
+              <div className="glass-card bar-left bar-anime px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setPage('anime')}
+                    className="inline-flex items-center gap-1.5 font-semibold shrink-0 cursor-pointer"
+                    style={{ color: 'var(--accent-anime-text)' }}
+                  >
+                    <Tv size={13} strokeWidth={2} />
+                    <span>{todayAiringAnime.length > 0 ? `今日新番 ${todayAiringAnime.length}` : '追番雷达'}</span>
+                  </button>
+                  {todayAiringAnime.length > 0 ? (
+                    todayAiringAnime.slice(0, 3).map(({ item, slot }) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setPage('anime')}
+                        className="ctrl-btn px-2 py-0.5 rounded-[6px] inline-flex items-center gap-1.5 max-w-[220px]"
+                      >
+                        <span className="tabular font-semibold" style={{ color: 'var(--accent-anime-text)' }}>
+                          {slot.readyTime}
+                        </span>
+                        <span className="truncate">{item.title}</span>
+                      </button>
+                    ))
+                  ) : (
+                    <span style={{ color: 'var(--text-muted)' }}>今日无连载更新</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {todayAiringAnime.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPage('anime')
+                        void handleLoadCalendar()
+                      }}
+                      className="ctrl-btn px-2 py-0.5 rounded-[6px] font-semibold"
+                    >
+                      本季新番
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPage('anime')}
+                    className="ctrl-btn px-2 py-0.5 rounded-[6px] font-semibold"
+                    style={{ color: 'var(--accent-anime-text)' }}
+                  >
+                    全部 →
+                  </button>
+                </div>
+              </div>
+
               {/* 自然语言快速录入 */}
               <div
                 className={`glass-card bar-left ${
@@ -2797,7 +2859,7 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
 
             if (settingsSection === 'root') {
               const rowBtnCls =
-                'w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/5 transition-colors'
+                'w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--ctrl-hover)] transition-colors'
               return (
                 <div className="space-y-4 w-full max-w-[880px] mx-auto">
                   <h1 className="text-[16px] font-semibold">设置</h1>

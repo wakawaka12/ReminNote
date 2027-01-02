@@ -8,41 +8,42 @@ import type { DataPaths } from './paths'
 const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 
-function isValidImageBuffer(buf: Buffer): boolean {
+function detectImageExt(buf: Buffer): string | null {
   if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
-    return true
+    return '.png'
   }
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return true
+    return '.jpg'
   }
   if (
     buf.length >= 12 &&
     buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buf.subarray(8, 12).toString('ascii') === 'WEBP'
   ) {
-    return true
+    return '.webp'
   }
   if (
     buf.length >= 6 &&
     (buf.subarray(0, 6).toString('ascii') === 'GIF87a' ||
       buf.subarray(0, 6).toString('ascii') === 'GIF89a')
   ) {
-    return true
+    return '.gif'
   }
-  return false
+  return null
 }
 
 /**
- * 将剪贴板 PNG Buffer 保存至 data/attachments/，返回纯文件名。
+ * 将剪贴板或二进制图片 Buffer 保存至 data/attachments/，按真实魔数确定扩展名并返回纯文件名。
  */
 export function saveAttachmentPng(attachmentsDir: string, pngBuffer: Buffer): string {
   if (pngBuffer.length === 0 || pngBuffer.length > MAX_ATTACHMENT_BYTES) {
     throw new Error('图片大小超出限制（上限 15 MB）')
   }
-  if (!isValidImageBuffer(pngBuffer)) {
+  const detectedExt = detectImageExt(pngBuffer)
+  if (!detectedExt) {
     throw new Error('无效的图片文件格式')
   }
-  const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}.png`
+  const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}${detectedExt}`
   writeFileSync(join(attachmentsDir, fileName), pngBuffer)
   return fileName
 }
@@ -59,11 +60,12 @@ export function saveAttachmentFromFile(attachmentsDir: string, srcFilePath: stri
     throw new Error('图片大小超出限制（上限 15 MB）')
   }
   const buf = readFileSync(srcFilePath)
-  if (!isValidImageBuffer(buf)) {
+  const detectedExt = detectImageExt(buf)
+  if (!detectedExt) {
     throw new Error('仅支持有效的 PNG / JPEG / WEBP / GIF 图片')
   }
   const rawExt = extname(srcFilePath).toLowerCase()
-  const safeExt = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : '.png'
+  const safeExt = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : detectedExt
   const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}${safeExt}`
   writeFileSync(join(attachmentsDir, fileName), buf)
   return fileName
@@ -109,8 +111,8 @@ export function exportNoteToMarkdown(note: NoteItem, paths: DataPaths): string {
   if (copiedImageName) lines.push(`image: "./assets/${copiedImageName}"`)
   lines.push('---', '', note.content, '')
 
-  if (note.url && !note.content.includes(note.url)) {
-    lines.push(`[相关链接](${note.url})`, '')
+  if (note.url && /^https?:\/\//i.test(note.url.trim()) && !note.content.includes(note.url)) {
+    lines.push(`[相关链接](${note.url.trim()})`, '')
   }
   if (copiedImageName) {
     lines.push(`![灵感附图](./assets/${copiedImageName})`, '')

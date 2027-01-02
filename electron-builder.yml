@@ -8,6 +8,13 @@ files:
   - resources/**/*
   - '!resources/pets/**'
   - package.json
+extraFiles:
+  - from: LICENSE
+    to: LICENSE
+  - from: ASSETS-LICENSE.md
+    to: ASSETS-LICENSE.md
+  - from: NOTICE.md
+    to: NOTICE.md
 extraResources:
   - from: resources/pets
     to: pets

@@ -88,6 +88,13 @@ public class MainActivity extends BridgeActivity {
             triggered = true;
         }
 
+        String openTab = intent.getStringExtra(ReminNoteActionReceiver.EXTRA_OPEN_TAB);
+        if (openTab != null && !openTab.isEmpty()) {
+            ReminNoteStore.pendingOpenTab = openTab;
+            intent.removeExtra(ReminNoteActionReceiver.EXTRA_OPEN_TAB);
+            triggered = true;
+        }
+
         String action = intent.getAction();
         String type = intent.getType();
         if (Intent.ACTION_SEND.equals(action) && type != null) {

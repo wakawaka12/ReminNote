@@ -9,9 +9,16 @@ export const SYNC_ALLOWED_SETTING_KEYS = new Set([
   'allDayEvePreviewEnabled',
   'allDayMutedWorkDate',
   'bangumiUsername',
-  'bangumiToken',
   'bangumiSyncTypes'
 ])
+
+const MAX_FUTURE_SKEW_MS = 5 * 60_000
+
+function clampTimestamp(raw, nowMs = Date.now()) {
+  const n = Number(raw || nowMs)
+  if (!Number.isFinite(n) || n <= 0) return nowMs
+  return Math.min(n, nowMs + MAX_FUTURE_SKEW_MS)
+}
 
 const ATTACHMENT_FILE_RE = /^[a-zA-Z0-9._-]{1,128}$/
 
@@ -303,9 +310,9 @@ export class SyncStore {
     return Array.from(out)
   }
 
-  upsertTombstone(tomb) {
+  upsertTombstone(tomb, nowMs = Date.now()) {
     if (!tomb || !['task', 'note', 'anime'].includes(tomb.entityType) || !tomb.entityId) return false
-    const deletedAt = Number(tomb.deletedAt)
+    const deletedAt = clampTimestamp(tomb.deletedAt, nowMs)
     if (!Number.isFinite(deletedAt) || deletedAt <= 0) return false
     const existing = this.getTombstone(tomb.entityType, tomb.entityId)
     if (existing !== null && existing >= deletedAt) return false
@@ -334,9 +341,9 @@ export class SyncStore {
     return true
   }
 
-  upsertTask(task) {
+  upsertTask(task, nowMs = Date.now()) {
     if (!task?.id || !task.title || !task.workDate) return false
-    const updatedAt = Number(task.updatedAt || Date.now())
+    const updatedAt = clampTimestamp(task.updatedAt, nowMs)
     const tombAt = this.getTombstone('task', task.id)
     if (tombAt !== null && tombAt >= updatedAt) return false
 
@@ -423,9 +430,9 @@ export class SyncStore {
     }
   }
 
-  upsertNote(note) {
+  upsertNote(note, nowMs = Date.now()) {
     if (!note?.id || typeof note.content !== 'string') return false
-    const updatedAt = Number(note.updatedAt || Date.now())
+    const updatedAt = clampTimestamp(note.updatedAt, nowMs)
     const tombAt = this.getTombstone('note', note.id)
     if (tombAt !== null && tombAt >= updatedAt) return false
 
@@ -466,9 +473,9 @@ export class SyncStore {
     return true
   }
 
-  upsertAnime(item) {
+  upsertAnime(item, nowMs = Date.now()) {
     if (!item?.id || !item.title) return false
-    const updatedAt = Number(item.updatedAt || Date.now())
+    const updatedAt = clampTimestamp(item.updatedAt, nowMs)
     const tombAt = this.getTombstone('anime', item.id)
     if (tombAt !== null && tombAt >= updatedAt) return false
 
@@ -560,9 +567,9 @@ export class SyncStore {
     return true
   }
 
-  upsertSetting(entry) {
+  upsertSetting(entry, nowMs = Date.now()) {
     if (!entry?.key || !SYNC_ALLOWED_SETTING_KEYS.has(entry.key)) return false
-    const updatedAt = Number(entry.updatedAt || Date.now())
+    const updatedAt = clampTimestamp(entry.updatedAt, nowMs)
     const existing = this.db.prepare('SELECT updated_at FROM settings WHERE key = ?').get(entry.key)
     if (existing && Number(existing.updated_at) >= updatedAt) return false
 
@@ -585,20 +592,20 @@ export class SyncStore {
     const changes = payload?.changes || {}
     return this.db.runTransaction(() => {
       for (const tomb of Array.isArray(changes.tombstones) ? changes.tombstones : []) {
-        this.upsertTombstone(tomb)
+        this.upsertTombstone(tomb, nowMs)
       }
       for (const task of Array.isArray(changes.tasks) ? changes.tasks : []) {
-        this.upsertTask(task)
+        this.upsertTask(task, nowMs)
       }
       this.dedupeRepeatOpenTasks(nowMs)
       for (const note of Array.isArray(changes.notes) ? changes.notes : []) {
-        this.upsertNote(note)
+        this.upsertNote(note, nowMs)
       }
       for (const item of Array.isArray(changes.anime) ? changes.anime : []) {
-        this.upsertAnime(item)
+        this.upsertAnime(item, nowMs)
       }
       for (const setting of Array.isArray(changes.settings) ? changes.settings : []) {
-        this.upsertSetting(setting)
+        this.upsertSetting(setting, nowMs)
       }
 
       const outTasks = this.db

@@ -330,21 +330,21 @@ export function AnimeTab({
                       <button
                         type="button"
                         onClick={() => void onTogglePin(item)}
-                        className="shrink-0 p-1 rounded-lg"
+                        className="shrink-0 w-9 h-9 -mr-1.5 -mt-1.5 flex items-center justify-center rounded-lg"
                         style={{ color: item.pinned ? 'var(--accent)' : 'var(--text-muted)' }}
                         aria-label="置顶"
                       >
-                        <Pin size={14} />
+                        <Pin size={15} />
                       </button>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] tabular">
-                      {item.score && (
+                      {(item.score ?? 0) > 0 && (
                         <span
                           className="px-1.5 py-0.5 rounded-md font-semibold flex items-center gap-0.5"
                           style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                         >
                           <Star size={10} />
-                          {item.score.toFixed(1)}
+                          {item.score!.toFixed(1)}
                         </span>
                       )}
                       {item.rank && (
@@ -476,8 +476,9 @@ export function AnimeTab({
               <button
                 type="button"
                 onClick={() => setEditingAnime(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
                 style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+                aria-label="关闭"
               >
                 <X size={16} />
               </button>
@@ -562,6 +563,68 @@ export function AnimeTab({
                 ))}
               </div>
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2">
+                <span style={{ color: 'var(--text-sub)' }}>已看</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = Math.max(0, editingAnime.watchedEp - 1)
+                    void onUpdateAnime(editingAnime.id, { watchedEp: next })
+                    setEditingAnime({ ...editingAnime, watchedEp: next })
+                  }}
+                  className="w-8 h-8 rounded-lg font-bold"
+                  style={{ background: 'var(--surface-subtle)' }}
+                >
+                  -
+                </button>
+                <span className="tabular font-semibold min-w-[20px] text-center">{editingAnime.watchedEp}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = editingAnime.watchedEp + 1
+                    void onUpdateAnime(editingAnime.id, { watchedEp: next })
+                    setEditingAnime({ ...editingAnime, watchedEp: next })
+                  }}
+                  className="w-8 h-8 rounded-lg font-bold"
+                  style={{ background: 'var(--surface-subtle)' }}
+                >
+                  +
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span style={{ color: 'var(--text-sub)' }}>总集</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={9999}
+                  value={editingAnime.totalEp}
+                  onChange={(e) => {
+                    const val = Math.max(0, Number(e.target.value) || 0)
+                    void onUpdateAnime(editingAnime.id, { totalEp: val })
+                    setEditingAnime({ ...editingAnime, totalEp: val })
+                  }}
+                  className="w-16 h-8 px-2 rounded-lg text-center tabular outline-none"
+                  style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !editingAnime.pinned
+                    void onUpdateAnime(editingAnime.id, { pinned: next })
+                    setEditingAnime({ ...editingAnime, pinned: next })
+                  }}
+                  className="h-8 px-2.5 rounded-lg font-semibold"
+                  style={{
+                    background: editingAnime.pinned ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                    color: editingAnime.pinned ? 'var(--accent)' : 'var(--text-sub)'
+                  }}
+                >
+                  {editingAnime.pinned ? '已置顶' : '置顶'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -584,6 +647,7 @@ export function AnimeTab({
                 onClick={() => setDiscoverOpen(false)}
                 className="w-9 h-9 rounded-full flex items-center justify-center"
                 style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+                aria-label="关闭"
               >
                 <X size={18} />
               </button>
@@ -628,6 +692,10 @@ export function AnimeTab({
               {discoverLoading ? (
                 <div className="py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
                   加载中…
+                </div>
+              ) : visibleDiscover.length === 0 ? (
+                <div className="py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+                  {searchKey.trim() ? '未找到匹配番剧' : '该日暂无新番'}
                 </div>
               ) : (
                 visibleDiscover.map((c) => {

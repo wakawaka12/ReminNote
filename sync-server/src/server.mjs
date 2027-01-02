@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { SyncStore, isSafeAttachmentFileName, openSqlite } from './store.mjs'
@@ -9,31 +9,43 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 const MAX_SYNC_ENTITIES = 5000
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX_REQ = 180
+const MAX_RATE_LIMIT_IPS = 2000
+const DEFAULT_MAX_ATTACHMENTS_BYTES = 200 * 1024 * 1024
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': process.env.SYNC_CORS_ORIGIN || '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Max-Age': '86400'
 }
-const ipHits = new Map()
 
-function checkRateLimit(req) {
-  const now = Date.now()
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
-    .split(',')[0]
-    .trim()
-  const entry = ipHits.get(ip)
-  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    ipHits.set(ip, { windowStart: now, count: 1 })
-    return true
-  }
-  entry.count += 1
-  if (ipHits.size > 2000) {
-    for (const [k, v] of ipHits) {
-      if (now - v.windowStart >= RATE_LIMIT_WINDOW_MS) ipHits.delete(k)
+function createRateLimiter(trustProxy) {
+  const ipHits = new Map()
+  return function checkRateLimit(req) {
+    const now = Date.now()
+    const rawIp = trustProxy
+      ? String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+          .split(',')[0]
+          .trim()
+      : String(req.socket?.remoteAddress || 'unknown')
+    const ip = rawIp || 'unknown'
+    const entry = ipHits.get(ip)
+    if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
+      if (!entry && ipHits.size >= MAX_RATE_LIMIT_IPS) {
+        for (const [k, v] of ipHits) {
+          if (now - v.windowStart >= RATE_LIMIT_WINDOW_MS) ipHits.delete(k)
+        }
+        while (ipHits.size >= MAX_RATE_LIMIT_IPS) {
+          const oldestKey = ipHits.keys().next().value
+          if (oldestKey === undefined) break
+          ipHits.delete(oldestKey)
+        }
+      }
+      ipHits.set(ip, { windowStart: now, count: 1 })
+      return true
     }
+    entry.count += 1
+    return entry.count <= RATE_LIMIT_MAX_REQ
   }
-  return entry.count <= RATE_LIMIT_MAX_REQ
 }
 
 function verifyToken(authHeader, expectedToken) {
@@ -99,12 +111,29 @@ function detectImageMime(buf) {
   return null
 }
 
-function isValidImageMagic(buf) {
-  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true
-  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return true
-  if (buf.length >= 6 && (buf.subarray(0, 6).toString('ascii') === 'GIF87a' || buf.subarray(0, 6).toString('ascii') === 'GIF89a')) return true
-  return false
+function calcAttachmentsBytesAndPruneOrphans(attachmentsDir, referencedSet, allowPrune) {
+  let total = 0
+  if (!existsSync(attachmentsDir)) return 0
+  for (const name of readdirSync(attachmentsDir)) {
+    const filePath = join(attachmentsDir, name)
+    let st
+    try {
+      st = statSync(filePath)
+    } catch {
+      continue
+    }
+    if (!st.isFile()) continue
+    if (allowPrune && !referencedSet.has(name)) {
+      try {
+        unlinkSync(filePath)
+      } catch {
+        // 忽略
+      }
+      continue
+    }
+    total += st.size
+  }
+  return total
 }
 
 export async function createSyncServer(options = {}) {
@@ -115,6 +144,11 @@ export async function createSyncServer(options = {}) {
   if (!token || token.length < 16) {
     throw new Error('SYNC_TOKEN must be at least 16 characters')
   }
+  const trustProxy = Boolean(options.trustProxy ?? process.env.SYNC_TRUST_PROXY === '1')
+  const maxAttachmentsBytes = Number(
+    options.maxAttachmentsBytes ?? (process.env.SYNC_MAX_ATTACHMENTS_BYTES || DEFAULT_MAX_ATTACHMENTS_BYTES)
+  )
+  const checkRateLimit = createRateLimiter(trustProxy)
 
   const dbHandle = await openSqlite(join(dataDir, 'sync.sqlite'))
   const store = new SyncStore(dbHandle)
@@ -205,7 +239,13 @@ export async function createSyncServer(options = {}) {
 
       const attachMatch = /^\/api\/attachments\/([^/]+)$/.exec(pathname)
       if (attachMatch) {
-        const fileName = decodeURIComponent(attachMatch[1])
+        let fileName = ''
+        try {
+          fileName = decodeURIComponent(attachMatch[1])
+        } catch {
+          sendJson(res, 400, { ok: false, error: 'Malformed attachment URI' })
+          return
+        }
         if (!isSafeAttachmentFileName(fileName)) {
           sendJson(res, 400, { ok: false, error: 'Invalid attachment name' })
           return
@@ -214,9 +254,20 @@ export async function createSyncServer(options = {}) {
 
         if (req.method === 'PUT') {
           const raw = await readRawBody(req, MAX_IMAGE_BYTES)
-          if (raw.length === 0 || !isValidImageMagic(raw)) {
+          if (raw.length === 0 || !detectImageMime(raw)) {
             sendJson(res, 400, { ok: false, error: 'Invalid image binary' })
             return
+          }
+          const existingSize = existsSync(targetPath) ? statSync(targetPath).size : 0
+          const refSet = new Set(store.listReferencedAttachments())
+          let curBytes = calcAttachmentsBytesAndPruneOrphans(attachmentsDir, refSet, false)
+          if (curBytes - existingSize + raw.length > maxAttachmentsBytes) {
+            curBytes = calcAttachmentsBytesAndPruneOrphans(attachmentsDir, refSet, true)
+            const stillExisting = existsSync(targetPath) ? statSync(targetPath).size : 0
+            if (curBytes - stillExisting + raw.length > maxAttachmentsBytes) {
+              sendJson(res, 507, { ok: false, error: 'Attachment storage quota exceeded' })
+              return
+            }
           }
           const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`
           writeFileSync(tmpPath, raw)

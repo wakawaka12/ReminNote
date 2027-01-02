@@ -131,12 +131,15 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
   )
   const urgentTodayAllDay = todayAllDay.filter((t) => t.urgent)
   const urgentStepHours = allDayIntervalHours > 0 ? allDayIntervalHours : 3
+  const logicalDay = dayjs(todayWorkDate)
   for (const task of urgentTodayAllDay) {
-    // 深夜（>= 22 点）避免 24/27/30 滚动到凌晨 00:00/03:00/06:00 连环轰炸
+    // 深夜（>= 22 点）避免 24/27/30 滚动到凌晨 00:00/03:00/06:00 连环轰炸；凌晨 < boundaryHour 锚定在 todayWorkDate
     const baseTime =
       now.getHours() >= 22
         ? dayjs(now).add(1, 'day').hour(9).minute(0).second(0).millisecond(0)
-        : dayjs(now).hour(Math.max(now.getHours() + 1, 9)).minute(0).second(0).millisecond(0)
+        : now.getHours() < dayBoundaryHour
+          ? logicalDay.hour(9).minute(0).second(0).millisecond(0)
+          : logicalDay.hour(Math.max(now.getHours() + 1, 9)).minute(0).second(0).millisecond(0)
     for (let i = 0; i < 3; i++) {
       const target = baseTime.add(i * urgentStepHours, 'hour').valueOf()
       if (target <= nowMs + 30_000 || target > horizonMs) continue
@@ -161,9 +164,9 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
   const overdueOpen = tasks.filter((t) => t.status === 'open' && t.workDate < todayWorkDate)
   const totalNormalPending = normalTodayAllDay.length + overdueOpen.length
   if (allDayIntervalHours > 0 && totalNormalPending > 0 && mutedWorkDate !== todayWorkDate) {
-    const baseHour = Math.max(now.getHours(), 9)
+    const baseHour = now.getHours() < dayBoundaryHour ? 9 : Math.max(now.getHours(), 9)
     for (let h = baseHour; h <= 22; h += allDayIntervalHours) {
-      const target = dayjs(now).hour(h).minute(0).second(0).millisecond(0).valueOf()
+      const target = logicalDay.hour(h).minute(0).second(0).millisecond(0).valueOf()
       if (target <= nowMs + 60_000) continue
       if (isWithinQuietHours(new Date(target), quietEnabled, quietStart, quietEnd)) continue
 

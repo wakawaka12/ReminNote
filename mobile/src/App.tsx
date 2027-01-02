@@ -49,6 +49,7 @@ import {
 import {
   ackPendingNativeActions,
   consumeOpenCaptureFlag,
+  consumeOpenTab,
   consumePendingShare,
   getPermissionHealth,
   isAndroidNative,
@@ -86,6 +87,7 @@ export function App() {
   )
 
   const syncTimerRef = useRef<number | null>(null)
+  const syncMutexRef = useRef<Promise<void> | null>(null)
   const toastTimerRef = useRef<number | null>(null)
   const lastBackAtRef = useRef(0)
 
@@ -212,33 +214,44 @@ export function App() {
     }
   }, [pushToNative])
 
-  const triggerSyncNow = useCallback(async () => {
-    setSyncing(true)
-    try {
-      const actions = await peekPendingNativeActions()
-      for (const act of actions) {
-        if (act.action === 'complete_task' && act.taskId) {
-          await completeTaskSilently(act.taskId)
-        } else if (act.action === 'mute_allday' && act.workDate) {
-          await setSetting('allDayMutedWorkDate', act.workDate)
-        }
+  const drainAndApplyPendingActions = useCallback(async () => {
+    const actions = await peekPendingNativeActions()
+    if (actions.length === 0) return false
+    for (const act of actions) {
+      if (act.action === 'complete_task' && act.taskId) {
+        await completeTaskSilently(act.taskId)
+      } else if (act.action === 'mute_allday' && act.workDate) {
+        await setSetting('allDayMutedWorkDate', act.workDate)
       }
-      if (actions.length > 0) {
-        await ackPendingNativeActions(actions.length)
-      }
-      const res = await runMobileCloudSync()
-      setLastSyncError(res.ok ? null : res.error)
-      if (res.ok && res.serverTime) setLastSyncAt(res.serverTime)
-      if (res.ok && res.changed) {
-        const s = await getAllSettingsMap()
-        const bh = parseDayBoundaryHour(s['dayBoundaryHour'], 4)
-        await ensureRollingRepeatTasks(getWorkDate(new Date(), bh))
-      }
-      await reloadAll()
-    } finally {
-      setSyncing(false)
     }
-  }, [reloadAll])
+    await ackPendingNativeActions(actions.length)
+    return true
+  }, [])
+
+  const triggerSyncNow = useCallback(async () => {
+    if (syncMutexRef.current) return syncMutexRef.current
+    const job = (async () => {
+      setSyncing(true)
+      try {
+        await drainAndApplyPendingActions()
+        const res = await runMobileCloudSync()
+        setLastSyncError(res.ok ? null : res.error)
+        if (res.ok && res.serverTime) setLastSyncAt(res.serverTime)
+        if (res.ok && res.changed) {
+          const s = await getAllSettingsMap()
+          const bh = parseDayBoundaryHour(s['dayBoundaryHour'], 4)
+          await ensureRollingRepeatTasks(getWorkDate(new Date(), bh))
+        }
+        await reloadAll()
+      } finally {
+        setSyncing(false)
+      }
+    })().finally(() => {
+      syncMutexRef.current = null
+    })
+    syncMutexRef.current = job
+    return job
+  }, [drainAndApplyPendingActions, reloadAll])
 
   const scheduleSync = useCallback(
     (delayMs = 1500) => {
@@ -277,6 +290,11 @@ export function App() {
     if (openCap) {
       setPendingShare(null)
       setCaptureOpen(true)
+      return
+    }
+    const targetTab = await consumeOpenTab()
+    if (targetTab === 'anime' || targetTab === 'schedule' || targetTab === 'sparks' || targetTab === 'settings') {
+      setTab(targetTab)
     }
   }, [])
 
@@ -284,17 +302,9 @@ export function App() {
   useEffect(() => {
     void (async () => {
       await reloadAll()
-      const actions = await peekPendingNativeActions()
-      if (actions.length > 0) {
-        for (const act of actions) {
-          if (act.action === 'complete_task' && act.taskId) {
-            await completeTaskSilently(act.taskId)
-          } else if (act.action === 'mute_allday' && act.workDate) {
-            await setSetting('allDayMutedWorkDate', act.workDate)
-          }
-        }
+      const hadActions = await drainAndApplyPendingActions()
+      if (hadActions) {
         await reloadAll()
-        await ackPendingNativeActions(actions.length)
       }
       await ensureMobileRollingRepeats(true)
       await checkIncomingIntents()
@@ -458,10 +468,12 @@ export function App() {
   }
 
   const handleOpenUrl = async (url: string) => {
+    const trimmed = url.trim()
+    if (!/^https?:\/\//i.test(trimmed)) return
     try {
-      await Browser.open({ url })
+      await Browser.open({ url: trimmed })
     } catch {
-      window.open(url, '_blank', 'noopener,noreferrer')
+      window.open(trimmed, '_blank', 'noopener,noreferrer')
     }
   }
 

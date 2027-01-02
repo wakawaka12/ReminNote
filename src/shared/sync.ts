@@ -21,7 +21,6 @@ export const SYNC_ALLOWED_SETTING_KEYS = [
   'allDayEvePreviewEnabled',
   'allDayMutedWorkDate',
   'bangumiUsername',
-  'bangumiToken',
   'bangumiSyncTypes'
 ] as const
 
@@ -125,9 +124,36 @@ export function collectReferencedAttachments(
   return Array.from(out)
 }
 
-function isLocalOrLanHost(host: string): boolean {
+export const MAX_SYNC_ATTACHMENT_BYTES = 15 * 1024 * 1024
+
+export function isValidImageMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return true
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return true
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  ) {
+    return true
+  }
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61
+  ) {
+    return true
+  }
+  return false
+}
+
+export function isLocalOrLanHost(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, '')
-  if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true
+  if (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.local')) return true
+  if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true
   if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true
   if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true
   const m172 = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h)

@@ -171,7 +171,7 @@ export function ScheduleTab({
       </div>
 
       {/* 今日新番快捷条（追番为核心主线） */}
-      {todayAnime.length > 0 && (
+      {todayAnime.length > 0 ? (
         <button
           type="button"
           onClick={() => onOpenAnimeTab?.()}
@@ -184,6 +184,20 @@ export function ScheduleTab({
           </span>
           <span className="text-[11px] font-semibold tabular shrink-0" style={{ color: 'var(--anime)' }}>
             {computeSubReadySlot(todayAnime[0].a.weekday, todayAnime[0].a.airTime, todayAnime[0].a.subOffsetMin).readyTime} ›
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onOpenAnimeTab?.()}
+          className="w-full card px-3.5 py-2 flex items-center justify-between gap-2 text-left btn-press"
+          style={{ borderLeft: '3.5px solid var(--anime)' }}
+        >
+          <span className="text-xs font-semibold" style={{ color: 'var(--anime)' }}>
+            追番雷达
+          </span>
+          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            今日无新番 · 查看全部 ›
           </span>
         </button>
       )}
@@ -428,15 +442,19 @@ function TaskCard({
           e.stopPropagation()
           void onToggle(task.id)
         }}
-        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors"
-        style={{
-          background: done ? 'var(--ok)' : 'transparent',
-          border: done ? '2px solid var(--ok)' : task.urgent ? '2px solid var(--urgent)' : '2px solid var(--border-strong)',
-          color: 'var(--on-accent)'
-        }}
+        className="w-10 h-10 -ml-2 -my-1.5 flex items-center justify-center shrink-0"
         aria-label={done ? '标为未完成' : '标为已完成'}
       >
-        {done && <Check size={15} strokeWidth={3} />}
+        <span
+          className="w-6 h-6 rounded-full flex items-center justify-center transition-colors"
+          style={{
+            background: done ? 'var(--ok)' : 'transparent',
+            border: done ? '2px solid var(--ok)' : task.urgent ? '2px solid var(--urgent)' : '2px solid var(--border-strong)',
+            color: 'var(--on-accent)'
+          }}
+        >
+          {done && <Check size={14} strokeWidth={3} />}
+        </span>
       </button>
 
       <div className="flex-1 min-w-0">

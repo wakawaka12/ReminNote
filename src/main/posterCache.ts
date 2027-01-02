@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildPosterCandidateUrls, normalizePosterUrl } from '../shared/anime'
 import { getEndpointHostname, getPublicEndpoints } from '../shared/endpoints'
@@ -81,6 +81,7 @@ const EXT_MIME_PAIRS: { ext: string; mime: string }[] = [
 ]
 
 const inFlight = new Map<string, Promise<CachedPoster | null>>()
+let posterWriteCount = 0
 
 export function getPosterCacheKey(normalizedUrl: string): string {
   return createHash('sha1').update(normalizedUrl).digest('hex')
@@ -110,6 +111,12 @@ export function resolveCachedPoster(postersDir: string, normalizedUrl: string): 
     if (!existsSync(filePath)) continue
     try {
       if (statSync(filePath).size > 0) {
+        try {
+          const now = new Date()
+          utimesSync(filePath, now, now)
+        } catch {
+          // 忽略 mtime 更新失败
+        }
         return { filePath, mime }
       }
     } catch {
@@ -153,6 +160,7 @@ export async function getOrFetchPoster(
             }
           })
           if (!res.ok) continue
+          if (res.url && !isAllowedPosterUrl(res.url)) continue
           const contentType = res.headers.get('content-type') ?? ''
           if (!contentType.toLowerCase().startsWith('image/')) continue
           const contentLen = Number(res.headers.get('content-length') ?? 0)
@@ -167,6 +175,10 @@ export async function getOrFetchPoster(
           const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
           writeFileSync(tmpPath, buf)
           renameSync(tmpPath, filePath)
+          posterWriteCount += 1
+          if (posterWriteCount % 20 === 0) {
+            prunePosterCache(postersDir)
+          }
           return { filePath, mime: magic.mime }
         } finally {
           clearTimeout(timer)

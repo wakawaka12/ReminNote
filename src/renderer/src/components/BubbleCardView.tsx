@@ -125,8 +125,18 @@ export function BubbleCardView({ state }: { state: AppState }): React.JSX.Elemen
             <button
               type="button"
               onClick={() => void window.reminnote.resolveAlert(cur.id, 'primary')}
-              className="flex-1 py-1.5 rounded-[8px] text-xs font-semibold text-white cursor-pointer"
-              style={{ background: accentColor }}
+              className="flex-1 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer border"
+              style={{
+                background: isUrgent
+                  ? 'var(--accent-urgent-soft)'
+                  : isQuota
+                    ? 'var(--accent-spark-soft)'
+                    : isAnime
+                      ? 'var(--accent-anime-soft)'
+                      : 'var(--accent-task-soft)',
+                color: accentText,
+                borderColor: accentColor
+              }}
             >
               {cur.allDayScope === 'eve'
                 ? '查看计划'

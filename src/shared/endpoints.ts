@@ -1,3 +1,5 @@
+import { isLocalOrLanHost } from './sync'
+
 /**
  * 公共可选反代端点配置。
  * 公开版默认全部为 null（100% 走 Bangumi / bangumi-data 官方直连）。
@@ -26,6 +28,7 @@ export function normalizeHttpBaseUrl(raw: string | null | undefined): string | n
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    if (parsed.protocol === 'http:' && !isLocalOrLanHost(parsed.hostname)) return null
     return parsed.toString().replace(/\/+$/, '')
   } catch {
     return null

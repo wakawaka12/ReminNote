@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -21,14 +22,17 @@ public final class ReminNoteStore {
     private static final String PREFS = "reminnote_native";
     private static final String KEY_ALARMS = "alarms_json";
     private static final String KEY_ALARM_IDS = "alarm_ids_json";
+    private static final String KEY_SNOOZE_ALARMS = "snooze_alarms_json";
     private static final String KEY_WIDGET = "widget_json";
     private static final String KEY_SYNC = "sync_config_json";
+    private static final String KEY_SECRETS = "secrets_json";
     private static final String KEY_PENDING_ACTIONS = "pending_actions_json";
     private static final String KEYSTORE_ALIAS = "reminnote_sync_aes_key";
     private static final String ENC_PREFIX = "enc:";
 
     public static volatile JSONObject pendingShare = null;
     public static volatile boolean openCaptureFlag = false;
+    public static volatile String pendingOpenTab = null;
 
     private ReminNoteStore() {}
 
@@ -67,8 +71,9 @@ public final class ReminNoteStore {
             System.arraycopy(iv, 0, combined, 0, iv.length);
             System.arraycopy(ct, 0, combined, iv.length, ct.length);
             return ENC_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP);
-        } catch (Exception ignored) {
-            return plain;
+        } catch (Exception e) {
+            Log.w("ReminNoteStore", "encrypt failed", e);
+            return "";
         }
     }
 
@@ -85,7 +90,8 @@ public final class ReminNoteStore {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, iv));
             return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.w("ReminNoteStore", "decrypt failed", e);
             return "{}";
         }
     }
@@ -117,6 +123,76 @@ public final class ReminNoteStore {
         }
         ids.put(id);
         saveScheduledAlarmIds(ctx, ids);
+    }
+
+    public static synchronized void addSnoozeAlarm(Context ctx, int id, String taskId, long triggerAt) {
+        try {
+            long now = System.currentTimeMillis();
+            JSONArray cur = new JSONArray(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "[]"));
+            JSONArray next = new JSONArray();
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o == null) continue;
+                if (o.optLong("triggerAt", 0L) <= now) continue;
+                if (o.optInt("id", -1) == id) continue;
+                next.put(o);
+            }
+            JSONObject entry = new JSONObject();
+            entry.put("id", id);
+            entry.put("taskId", taskId == null ? "" : taskId);
+            entry.put("triggerAt", triggerAt);
+            next.put(entry);
+            prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, next.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static synchronized JSONArray removeSnoozeAlarmsForTask(Context ctx, String taskId) {
+        JSONArray removedIds = new JSONArray();
+        if (taskId == null || taskId.isEmpty()) return removedIds;
+        try {
+            long now = System.currentTimeMillis();
+            JSONArray cur = new JSONArray(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "[]"));
+            JSONArray keep = new JSONArray();
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o == null) continue;
+                if (taskId.equals(o.optString("taskId", ""))) {
+                    removedIds.put(o.optInt("id", -1));
+                } else if (o.optLong("triggerAt", 0L) > now) {
+                    keep.put(o);
+                }
+            }
+            prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, keep.toString()).apply();
+        } catch (Exception ignored) {
+        }
+        return removedIds;
+    }
+
+    public static synchronized void saveSecret(Context ctx, String key, String value) {
+        if (key == null || key.isEmpty()) return;
+        try {
+            JSONObject secrets = getSecretsJson(ctx);
+            if (value == null || value.isEmpty()) {
+                secrets.remove(key);
+            } else {
+                secrets.put(key, value);
+            }
+            String enc = encrypt(secrets.toString());
+            if (!enc.isEmpty()) {
+                prefs(ctx).edit().putString(KEY_SECRETS, enc).apply();
+            }
+        } catch (Exception e) {
+            Log.w("ReminNoteStore", "saveSecret failed", e);
+        }
+    }
+
+    public static synchronized JSONObject getSecretsJson(Context ctx) {
+        try {
+            return new JSONObject(decrypt(prefs(ctx).getString(KEY_SECRETS, "{}")));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
     }
 
     public static void saveWidgetJson(Context ctx, String json) {

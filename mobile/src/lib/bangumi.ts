@@ -1,5 +1,10 @@
 import dayjs from 'dayjs'
 import { inferAnimeMode, normalizePosterUrl } from '@shared/anime'
+import {
+  buildScheduleMapFromRawBangumiData,
+  getBangumiScheduleEndpoints,
+  lookupAnimeScheduleSlot
+} from '@shared/bangumiSchedule'
 import { getPublicEndpoints } from '@shared/endpoints'
 import type { AnimeCollectionStatus, AnimeItem, BangumiCandidate } from '@shared/types'
 import { nativeHttpRequest, type NativeHttpRequest } from './nativeBridge'
@@ -78,8 +83,70 @@ function pickPoster(images?: Record<string, string> | null): string | null {
   return normalizePosterUrl(images.common || images.large || images.medium || images.small || null)
 }
 
+const SCHEDULE_CACHE_KEY = 'rn_bgm_schedule_map_v1'
+const SCHEDULE_TTL_MS = 12 * 3600 * 1000
+let memScheduleCache: { updatedAt: number; map: Record<string, string> } | null = null
+let scheduleInflight: Promise<Record<string, string>> | null = null
+
+export async function getMobileBangumiScheduleMap(): Promise<Record<string, string>> {
+  const now = Date.now()
+  if (memScheduleCache && now - memScheduleCache.updatedAt < SCHEDULE_TTL_MS) {
+    return memScheduleCache.map
+  }
+  try {
+    const raw = localStorage.getItem(SCHEDULE_CACHE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as { updatedAt?: number; map?: Record<string, string> }
+      if (parsed?.map && typeof parsed.updatedAt === 'number' && now - parsed.updatedAt < SCHEDULE_TTL_MS) {
+        memScheduleCache = { updatedAt: parsed.updatedAt, map: parsed.map }
+        return parsed.map
+      }
+    }
+  } catch {
+    // 忽略损坏缓存
+  }
+  const stale = memScheduleCache?.map ?? {}
+  if (!scheduleInflight) {
+    scheduleInflight = (async () => {
+      for (const { url, isSlim } of getBangumiScheduleEndpoints()) {
+        try {
+          const res = await nativeHttpRequest({
+            url,
+            method: 'GET',
+            headers: { 'User-Agent': 'wakawaka12/ReminNote/2.5.0', Accept: 'application/json' },
+            timeoutMs: isSlim ? 15_000 : 20_000,
+            responseType: 'text'
+          })
+          if (!res.ok || !res.text) continue
+          const data = JSON.parse(res.text)
+          const map = isSlim
+            ? ((data as { map?: Record<string, string> })?.map ?? {})
+            : buildScheduleMapFromRawBangumiData(data)
+          if (Object.keys(map).length > 0) {
+            const entry = { updatedAt: Date.now(), map }
+            memScheduleCache = entry
+            try {
+              localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(entry))
+            } catch {
+              // 忽略 storage 配额限制
+            }
+            return map
+          }
+        } catch {
+          // 自动降级下一条源
+        }
+      }
+      return stale
+    })().finally(() => {
+      scheduleInflight = null
+    })
+  }
+  return scheduleInflight
+}
+
 export async function fetchMobileBangumiCalendar(): Promise<BangumiCandidate[]> {
-  const days = await fetchBgmJson<
+  const [days, scheduleMap] = await Promise.all([
+    fetchBgmJson<
     Array<{
       weekday?: { id?: number }
       items?: Array<{
@@ -93,19 +160,23 @@ export async function fetchMobileBangumiCalendar(): Promise<BangumiCandidate[]> 
         summary?: string
       }>
     }>
-  >('/calendar')
+  >('/calendar'),
+    getMobileBangumiScheduleMap().catch(() => ({} as Record<string, string>))
+  ])
 
   const out: BangumiCandidate[] = []
   for (const day of days) {
     const weekday = bgmWeekdayToLocal(day.weekday?.id)
     for (const item of day.items ?? []) {
       if (!item.id) continue
+      const slot = lookupAnimeScheduleSlot(scheduleMap, item.id)
       out.push({
         subjectId: item.id,
         title: (item.name_cn || item.name || '').trim() || `Subject ${item.id}`,
         originalTitle: item.name || '',
         posterUrl: pickPoster(item.images),
-        weekday,
+        weekday: slot?.weekday ?? weekday,
+        airTime: slot?.airTime ?? '23:00',
         airDate: item.air_date || '',
         totalEp: item.eps && item.eps > 0 ? item.eps : 12,
         score: typeof item.rating?.score === 'number' && item.rating.score > 0 ? Math.round(item.rating.score * 10) / 10 : null,
@@ -121,7 +192,8 @@ export async function fetchMobileBangumiCalendar(): Promise<BangumiCandidate[]> 
 export async function searchMobileBangumi(keyword: string): Promise<BangumiCandidate[]> {
   const trimmed = keyword.trim()
   if (!trimmed) return []
-  const data = await fetchBgmJson<{
+  const [data, scheduleMap] = await Promise.all([
+    fetchBgmJson<{
     data?: Array<{
       id?: number
       name?: string
@@ -139,19 +211,23 @@ export async function searchMobileBangumi(keyword: string): Promise<BangumiCandi
       keyword: trimmed,
       filter: { type: [2] }
     })
-  })
+  }),
+    getMobileBangumiScheduleMap().catch(() => ({} as Record<string, string>))
+  ])
 
   return (data.data ?? [])
     .filter((i) => typeof i.id === 'number' && i.id > 0)
     .map((item) => {
       const airDate = item.date || ''
       const d = dayjs(airDate)
+      const slot = lookupAnimeScheduleSlot(scheduleMap, item.id!)
       return {
         subjectId: item.id!,
         title: (item.name_cn || item.name || '').trim() || `Subject ${item.id}`,
         originalTitle: item.name || '',
         posterUrl: pickPoster(item.images),
-        weekday: d.isValid() ? d.day() : 5,
+        weekday: slot?.weekday ?? (d.isValid() ? d.day() : 5),
+        airTime: slot?.airTime ?? '23:00',
         airDate,
         totalEp: item.eps && item.eps > 0 ? item.eps : 12,
         score: typeof item.rating?.score === 'number' && item.rating.score > 0 ? Math.round(item.rating.score * 10) / 10 : null,
@@ -180,9 +256,14 @@ export async function syncMobileBangumiCollections(
   }
 
   let calendarIds = new Set<number>()
+  let scheduleMap: Record<string, string> = {}
   try {
-    const cal = await fetchMobileBangumiCalendar()
+    const [cal, sm] = await Promise.all([
+      fetchMobileBangumiCalendar(),
+      getMobileBangumiScheduleMap().catch(() => ({} as Record<string, string>))
+    ])
     calendarIds = new Set(cal.map((c) => c.subjectId))
+    scheduleMap = sm
   } catch {
     // 放送表失败不中断同步
   }
@@ -228,6 +309,7 @@ export async function syncMobileBangumiCollections(
           totalEp
         })
         const d = airDate ? dayjs(airDate) : null
+        const slot = lookupAnimeScheduleSlot(scheduleMap, subjectId)
         const resolvedMode: AnimeItem['mode'] = !prev
           ? mode
           : prev.mode === 'airing' && mode === 'backlog'
@@ -244,8 +326,8 @@ export async function syncMobileBangumiCollections(
           mode: resolvedMode,
           collectionStatus: status,
           airDate,
-          weekday: prev?.weekday ?? (d?.isValid() ? d.day() : 5),
-          airTime: prev?.airTime ?? '23:00',
+          weekday: prev?.airTime && prev.airTime !== '23:00' ? prev.weekday : (slot?.weekday ?? prev?.weekday ?? (d?.isValid() ? d.day() : 5)),
+          airTime: prev?.airTime && prev.airTime !== '23:00' ? prev.airTime : (slot?.airTime ?? prev?.airTime ?? '23:00'),
           subOffsetMin: prev?.subOffsetMin ?? 60,
           currentEp:
             resolvedMode === 'backlog'

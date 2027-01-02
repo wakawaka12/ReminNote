@@ -30,17 +30,30 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - name: Install dependencies
+      - name: Install desktop dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Validate pet skins
         run: node scripts/normalize-pet-assets.mjs --check
 
-      - name: Run unit tests
+      - name: Public leak gate
+        run: pnpm check:public
+
+      - name: Run unit tests (desktop + shared + mobile)
         run: pnpm test
 
-      - name: Typecheck
+      - name: Desktop typecheck
         run: pnpm typecheck
 
-      - name: Production build
+      - name: Desktop production build
         run: pnpm build
+
+      - name: Sync server tests
+        working-directory: sync-server
+        run: node --test test/server.test.mjs
+
+      - name: Install mobile dependencies
+        run: npm ci --prefix mobile
+
+      - name: Mobile typecheck and public build
+        run: npm --prefix mobile run typecheck && npm --prefix mobile run build:public

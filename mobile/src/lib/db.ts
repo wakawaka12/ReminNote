@@ -10,6 +10,7 @@ import {
   type SyncSettingEntry,
   type SyncTombstone
 } from '@shared/sync'
+import { getNativeSecrets, isAndroidNative, saveNativeSecret } from './nativeBridge'
 import type {
   AnimeCollectionStatus,
   AnimeItem,
@@ -103,7 +104,21 @@ function makeUuid(): string {
   return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`
 }
 
+const SECRET_SETTING_KEYS = new Set(['bangumiToken', 'cloudSyncToken', 'cloudSyncWebdavPassword'])
+
 export async function getSetting(key: string): Promise<string | undefined> {
+  if (isAndroidNative() && SECRET_SETTING_KEYS.has(key)) {
+    const secrets = await getNativeSecrets()
+    if (secrets[key] !== undefined) return secrets[key]
+    const db = await getMobileDb()
+    const row = await db.get('settings', key)
+    if (row?.value) {
+      await saveNativeSecret(key, row.value)
+      await db.delete('settings', key)
+      return row.value
+    }
+    return undefined
+  }
   const db = await getMobileDb()
   const row = await db.get('settings', key)
   return row?.value
@@ -113,12 +128,40 @@ export async function getAllSettingsMap(): Promise<Record<string, string>> {
   const db = await getMobileDb()
   const rows = await db.getAll('settings')
   const out: Record<string, string> = {}
-  for (const r of rows) out[r.key] = r.value
+  const native = isAndroidNative()
+  const legacyToMigrate: Array<[string, string]> = []
+  for (const r of rows) {
+    if (native && SECRET_SETTING_KEYS.has(r.key)) {
+      if (r.value) legacyToMigrate.push([r.key, r.value])
+      out[r.key] = r.value
+    } else {
+      out[r.key] = r.value
+    }
+  }
+  if (native) {
+    const secrets = await getNativeSecrets()
+    for (const [k, v] of legacyToMigrate) {
+      if (!secrets[k]) {
+        await saveNativeSecret(k, v)
+        secrets[k] = v
+      }
+      await db.delete('settings', k)
+    }
+    for (const key of SECRET_SETTING_KEYS) {
+      if (secrets[key] !== undefined) out[key] = secrets[key]
+      else delete out[key]
+    }
+  }
   return out
 }
 
 export async function setSetting(key: string, value: string, now = Date.now()): Promise<void> {
   const db = await getMobileDb()
+  if (isAndroidNative() && SECRET_SETTING_KEYS.has(key)) {
+    await saveNativeSecret(key, value)
+    await db.delete('settings', key)
+    return
+  }
   await db.put('settings', { key, value, updatedAt: now })
 }
 
@@ -516,6 +559,14 @@ export async function applyRemoteSyncBundle(bundle: SyncBundle): Promise<{
           break
         }
         await tx.objectStore('anime').delete(other.id)
+        await tx.objectStore('tombstones').put(
+          {
+            entityType: 'anime',
+            entityId: other.id,
+            deletedAt: Math.max(Date.now(), item.updatedAt)
+          },
+          `anime:${other.id}`
+        )
       }
       if (skipIncoming) continue
     }
