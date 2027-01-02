@@ -75,6 +75,7 @@ export function App() {
   const [notes, setNotes] = useState<NoteItem[]>([])
   const [anime, setAnime] = useState<AnimeItem[]>([])
   const [selectedDate, setSelectedDate] = useState(() => getWorkDate(new Date(), 4))
+  const [nowTick, setNowTick] = useState(() => Date.now())
   const [captureOpen, setCaptureOpen] = useState(false)
   const [pendingShare, setPendingShare] = useState<PendingSharePayload | null>(null)
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
@@ -95,14 +96,25 @@ export function App() {
   const lastBackAtRef = useRef(0)
 
   const dayBoundaryHour = parseDayBoundaryHour(settings['dayBoundaryHour'], 4)
-  const todayWorkDate = getWorkDate(new Date(), dayBoundaryHour)
+  const todayWorkDate = getWorkDate(new Date(nowTick), dayBoundaryHour)
+  const prevTodayRef = useRef(todayWorkDate)
   const syncEnabled = settings['cloudSyncEnabled'] === '1'
 
   useEffect(() => {
     if (didInitDateRef.current || settings['dayBoundaryHour'] === undefined) return
     didInitDateRef.current = true
-    setSelectedDate(getWorkDate(new Date(), parseDayBoundaryHour(settings['dayBoundaryHour'], 4)))
+    const initToday = getWorkDate(new Date(), parseDayBoundaryHour(settings['dayBoundaryHour'], 4))
+    prevTodayRef.current = initToday
+    setSelectedDate(initToday)
   }, [settings])
+
+  useEffect(() => {
+    const prev = prevTodayRef.current
+    if (prev !== todayWorkDate) {
+      prevTodayRef.current = todayWorkDate
+      setSelectedDate((cur) => (cur === prev ? todayWorkDate : cur))
+    }
+  }, [todayWorkDate])
 
   const showToast = useCallback((msg: string, undoTarget?: TaskItem) => {
     setToast(msg)
@@ -361,11 +373,16 @@ export function App() {
 
     const listenerPromise = CapApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
+        setNowTick(Date.now())
         void ensureMobileRollingRepeats(true)
         void checkIncomingIntents()
         void triggerSyncNow()
       }
     })
+
+    const clockTick = window.setInterval(() => {
+      setNowTick(Date.now())
+    }, 60_000)
 
     const poll = window.setInterval(() => {
       void triggerSyncNow()
@@ -374,6 +391,7 @@ export function App() {
     return () => {
       window.removeEventListener('rn:native-intent', handleShareEvent)
       void listenerPromise.then((h) => h.remove()).catch(() => undefined)
+      window.clearInterval(clockTick)
       window.clearInterval(poll)
     }
   }, [checkIncomingIntents, ensureMobileRollingRepeats, reloadAll, triggerSyncNow])
@@ -470,6 +488,7 @@ export function App() {
       startTime: parsed.startTime,
       endTime: parsed.endTime,
       repeatRule: parsed.repeatRule,
+      urgent: parsed.urgent,
       imagePath: note.imagePath,
       sourceNoteId: note.id
     })

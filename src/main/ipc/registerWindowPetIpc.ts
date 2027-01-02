@@ -517,6 +517,7 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
               ctx.getPetHovered() &&
               !ctx.getPetDragging() &&
               ctx.getActivePopup() !== 'menu' &&
+              state.petSpeech?.kind !== 'alert' &&
               !state.sideOpen &&
               curWin &&
               !curWin.bubbleCard.isDestroyed()
@@ -677,8 +678,14 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('pet:dismiss-speech', (_e, muteToday?: boolean, keepAlert?: boolean) => {
     const alertId = state.petSpeech?.kind === 'alert' ? state.petSpeech.alertId : undefined
-    ctx.hidePetSpeechImmediate()
-    if (alertId && !keepAlert) {
+    if (keepAlert) {
+      ctx.hidePetSpeechImmediate()
+      state.petPose = ctx.computeRestingPetPose()
+      ctx.syncPetTimers()
+      ctx.broadcast()
+      return
+    }
+    if (alertId) {
       const target = state.alerts.find((a) => a.id === alertId)
       if (
         muteToday &&
@@ -689,12 +696,8 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
       }
       state.alerts = state.alerts.filter((a) => a.id !== alertId)
     }
-    if (!keepAlert) {
-      ctx.cleanupAfterAlertResolved()
-      ctx.presentNextPetAlert()
-    } else {
-      state.petPose = ctx.computeRestingPetPose()
-    }
+    ctx.cleanupAfterAlertResolved()
+    ctx.presentNextPetAlert()
     ctx.syncPetTimers()
     ctx.broadcast()
   })
@@ -707,7 +710,6 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
       return
     }
     const alertId = speech.alertId
-    ctx.hidePetSpeechImmediate()
     const idx = state.alerts.findIndex((a) => a.id === alertId)
     if (idx === -1) {
       ctx.cleanupAfterAlertResolved()
@@ -726,22 +728,8 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
       const bgmSubjectId = item.animeId && db ? db.getAnimeById(item.animeId)?.bgmSubjectId : null
       void ctx.openKazumi(item.title, bgmSubjectId)
       ctx.rewardPetForAction(2, 6, 'animeWatch', '白米饭 +2')
-    } else if (item.taskId && db) {
-      const res = db.toggleTask(item.taskId)
-      ctx.syncStateFromDb()
-      if (res?.task.status === 'done') {
-        ctx.rewardPetForAction(1, 4, 'taskDone', '白米饭 +1')
-        ctx.showToast(
-          res.spawnedTask
-            ? `已完成「${res.task.title}」，已生成下期任务`
-            : `已完成「${res.task.title}」`,
-          {
-            kind: 'uncomplete-task',
-            id: res.task.id,
-            spawnedTaskId: res.spawnedTask?.id ?? null
-          }
-        )
-      }
+    } else if (item.taskId) {
+      ctx.completeTaskIdempotent(item.taskId)
     }
     ctx.cleanupAfterAlertResolved()
     ctx.presentNextPetAlert()

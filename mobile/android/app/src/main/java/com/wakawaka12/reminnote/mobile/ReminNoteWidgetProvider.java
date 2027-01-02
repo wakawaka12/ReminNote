@@ -11,7 +11,6 @@ import android.os.Build;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class ReminNoteWidgetProvider extends AppWidgetProvider {
@@ -40,14 +39,11 @@ public class ReminNoteWidgetProvider extends AppWidgetProvider {
         String dateLabel = "今日日程";
         int openCount = 0;
         int overdueCount = 0;
-        boolean hasTasks = false;
         try {
             JSONObject obj = new JSONObject(ReminNoteStore.getWidgetJson(context));
             dateLabel = obj.optString("dateLabel", dateLabel);
             openCount = obj.optInt("openCount", 0);
             overdueCount = obj.optInt("overdueCount", 0);
-            JSONArray tasks = obj.optJSONArray("tasks");
-            hasTasks = tasks != null && tasks.length() > 0;
         } catch (Exception ignored) {
         }
 
@@ -59,10 +55,14 @@ public class ReminNoteWidgetProvider extends AppWidgetProvider {
         } else {
             views.setViewVisibility(R.id.widget_overdue_badge, View.GONE);
         }
-        views.setViewVisibility(R.id.widget_empty, hasTasks ? View.GONE : View.VISIBLE);
-        views.setViewVisibility(R.id.widget_list, hasTasks ? View.VISIBLE : View.GONE);
+        views.setTextViewText(
+                R.id.widget_empty,
+                openCount == 0 && overdueCount > 0
+                        ? "今日待办已清，另有 " + overdueCount + " 项逾期"
+                        : "今日暂无待办"
+        );
 
-        // 点击头部打开 App
+        // 点击头部或空态打开 App
         Intent openIntent = new Intent(context, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(
@@ -72,6 +72,7 @@ public class ReminNoteWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         views.setOnClickPendingIntent(R.id.widget_header_area, openPi);
+        views.setOnClickPendingIntent(R.id.widget_empty, openPi);
 
         // 点击 + 按钮打开速记面板
         Intent captureIntent = new Intent(context, MainActivity.class);

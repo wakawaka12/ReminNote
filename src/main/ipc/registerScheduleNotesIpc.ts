@@ -51,9 +51,6 @@ export function registerScheduleNotesIpc(ctx: MainIpcContext): void {
       const [item] = state.alerts.splice(idx, 1)
       const wasShowingInPet =
         state.petSpeech?.kind === 'alert' && state.petSpeech.alertId === item.id
-      if (wasShowingInPet) {
-        ctx.hidePetSpeechImmediate()
-      }
 
       if (action === 'dismiss') {
         // 仅关闭当前提醒并衔接下一条
@@ -66,21 +63,9 @@ export function registerScheduleNotesIpc(ctx: MainIpcContext): void {
       } else if (action === 'primary' && item.kind === 'anime') {
         const bgmSubjectId = item.animeId && db ? db.getAnimeById(item.animeId)?.bgmSubjectId : null
         void ctx.openKazumi(item.title, bgmSubjectId)
-      } else if (action === 'primary' && item.taskId && db) {
-        const res = db.toggleTask(item.taskId)
-        ctx.syncStateFromDb()
-        if (res?.task.status === 'done') {
-          ctx.showToast(
-            res.spawnedTask
-              ? `已完成「${res.task.title}」，已生成下期任务`
-              : `已完成「${res.task.title}」`,
-            {
-              kind: 'uncomplete-task',
-              id: res.task.id,
-              spawnedTaskId: res.spawnedTask?.id ?? null
-            }
-          )
-        }
+        ctx.rewardPetForAction(2, 6, 'animeWatch', '白米饭 +2')
+      } else if (action === 'primary' && item.taskId) {
+        ctx.completeTaskIdempotent(item.taskId)
       } else if (action === 'primary') {
         ctx.showToast(`已完成「${item.title}」`)
       } else {
@@ -104,10 +89,7 @@ export function registerScheduleNotesIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('alert:clear', () => {
-    state.alerts = []
-    state.deferredAlerts = []
-    ctx.cleanupAfterAlertResolved()
-    ctx.showToast('已恢复静息半藏气泡')
+    ctx.clearAllAlerts()
   })
 
   ipcMain.handle('task:list-by-date', (_e, workDate: string) => {

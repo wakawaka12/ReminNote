@@ -403,9 +403,18 @@ export function evaluateAllDayReminders(input: EvaluateAllDayInput): AllDayRemin
   return emissions
 }
 
+function getAlertDedupKey(item: AlertItem): string {
+  if (item.taskId) return `task:${item.taskId}`
+  if (item.animeId) return `anime:${item.animeId}`
+  if (item.allDayScope && item.allDayWorkDate) {
+    return `allday:${item.allDayScope}:${item.allDayWorkDate}`
+  }
+  return `id:${item.id}`
+}
+
 /**
  * 将提醒入队并保持去重与优先级：
- * 1. 同 id 先移除旧项再按新项优先级入队；
+ * 1. 同 id 或同业务键（taskId / animeId / allDayScope+date）先移除旧项再按新项优先级入队；
  * 2. 紧急提醒插到所有现有紧急项末尾、普通项之前，保持同级 FIFO；
  * 3. 普通提醒追加到队尾；
  * 4. 超出 maxItems 从队尾截断，不挤掉前面的紧急提醒。
@@ -415,7 +424,8 @@ export function enqueueAlertItem(
   item: AlertItem,
   maxItems = 10
 ): AlertItem[] {
-  const next = alerts.filter((a) => a.id !== item.id)
+  const key = getAlertDedupKey(item)
+  const next = alerts.filter((a) => a.id !== item.id && getAlertDedupKey(a) !== key)
   if (item.urgent) {
     const firstNormalIdx = next.findIndex((a) => !a.urgent)
     if (firstNormalIdx === -1) {

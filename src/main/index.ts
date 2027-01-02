@@ -730,6 +730,8 @@ function showPetSpeech(
     durationMs?: number
     alertId?: string
     alertKind?: 'anime' | 'task' | 'quota'
+    allDayScope?: AlertItem['allDayScope']
+    isSummary?: boolean
     urgent?: boolean
     actionLabel?: string
     dismissLabel?: string
@@ -759,6 +761,8 @@ function showPetSpeech(
     kind: options.kind,
     alertId: options.alertId,
     alertKind: options.alertKind,
+    allDayScope: options.allDayScope,
+    isSummary: options.isSummary,
     urgent: isUrgent,
     actionLabel: options.actionLabel,
     dismissLabel: options.dismissLabel,
@@ -773,14 +777,17 @@ function showPetSpeech(
     winSize,
     Boolean(options.actionLabel)
   )
+  const wasVisible = windows.petSpeech.isVisible()
   if (isUrgent) {
     windows.pet.setAlwaysOnTop(true, 'screen-saver')
     windows.pet.showInactive()
     windows.pet.moveTop()
     windows.petSpeech.setAlwaysOnTop(true, 'screen-saver')
   }
-  windows.petSpeech.showInactive()
-  refreshWindowMaterialNow(windows.petSpeech, state.material, true)
+  if (!wasVisible) {
+    windows.petSpeech.showInactive()
+    refreshWindowMaterialNow(windows.petSpeech, state.material, true)
+  }
   if (isUrgent) windows.petSpeech.moveTop()
   windows.petSpeech.webContents.invalidate()
   broadcast()
@@ -1045,6 +1052,14 @@ function handleForegroundSample(sample: WinForegroundSample): void {
       clearTimeout(petExitFsTimer)
       petExitFsTimer = null
     }
+    if (exitCooldownTimer) {
+      clearTimeout(exitCooldownTimer)
+      exitCooldownTimer = null
+    }
+    if (fsPollTimer) {
+      clearInterval(fsPollTimer)
+      fsPollTimer = null
+    }
     petHiddenByFullscreen = true
     if (!hasActiveUrgentAlert()) {
       hidePetPopupsImmediate()
@@ -1060,6 +1075,14 @@ function handleForegroundSample(sample: WinForegroundSample): void {
     return
   }
   if (!sample.isFullscreen && petHiddenByFullscreen) {
+    if (fsPollTimer) {
+      clearInterval(fsPollTimer)
+      fsPollTimer = null
+    }
+    if (exitCooldownTimer) {
+      clearTimeout(exitCooldownTimer)
+      exitCooldownTimer = null
+    }
     if (!petExitFsTimer) {
       petExitFsTimer = setTimeout(() => {
         petExitFsTimer = null
@@ -1068,6 +1091,10 @@ function handleForegroundSample(sample: WinForegroundSample): void {
           showActiveWidget()
         }
         if (!state.inQuietHours) void flushDeferredAlerts('已退出全屏')
+        if (state.widgetMode === 'pet' && !petHiddenByLock && state.alerts.length > 0) {
+          presentNextPetAlert()
+        }
+        syncPetTimers()
         broadcast()
       }, 3000)
     }
@@ -1249,11 +1276,15 @@ function setSideOpen(open: boolean): void {
     hidePetPopupsImmediate()
     windows.side.hide()
     if (state.widgetMode === 'pet') {
-      // 关闭侧边栏保持桌宠原地不动，仅按当前状态恢复巡逻
+      // 关闭侧边栏保持桌宠原地不动，若有未读提醒则重新弹出气泡
       if (!petHiddenByFullscreen && !petHiddenByLock && !windows.pet.isDestroyed() && !windows.pet.isVisible()) {
         showActiveWidget()
       }
-      state.petPose = computeRestingPetPose()
+      if (!petHiddenByFullscreen && !petHiddenByLock && state.alerts.length > 0) {
+        presentNextPetAlert()
+      } else {
+        state.petPose = computeRestingPetPose()
+      }
       syncPetTimers()
     } else {
       showActiveWidget()
@@ -1305,6 +1336,8 @@ function presentPetAlert(item: AlertItem): void {
     kind: 'alert',
     alertId: item.id,
     alertKind: item.kind,
+    allDayScope: item.allDayScope,
+    isSummary: item.isSummary,
     urgent: isUrgent,
     actionLabel: item.allDayScope === 'eve'
       ? '查看计划'
@@ -1322,6 +1355,24 @@ function presentPetAlert(item: AlertItem): void {
     durationMs: 0,
     force: true
   })
+}
+
+function clearAlertBurstState(): void {
+  if (alertPresentTimer) {
+    clearTimeout(alertPresentTimer)
+    alertPresentTimer = null
+  }
+  pendingAlertBurstCandidate = null
+  pendingAlertBurstUrgent = false
+}
+
+function clearAllAlerts(): void {
+  state.alerts = []
+  state.deferredAlerts = []
+  clearAlertBurstState()
+  cleanupAfterAlertResolved()
+  showToast('已恢复静息半藏气泡')
+  broadcast()
 }
 
 function presentNextPetAlert(): boolean {
@@ -1350,6 +1401,14 @@ function cleanupAfterAlertResolved(): void {
       state.petPose = computeRestingPetPose()
     }
   }
+  // 队列彻底清空时（含此前点击右上角 × 收起气泡场景），无条件复位姿态与巡逻
+  if (state.alerts.length === 0) {
+    if (state.petSpeech?.kind === 'alert') {
+      hidePetSpeechImmediate()
+    }
+    state.petPose = computeRestingPetPose()
+    syncPetTimers()
+  }
   // 悬浮球模式下所有紧急提醒处理完毕且鼠标未悬停时，自动收起主动弹出的提醒卡片
   if (
     state.widgetMode === 'bubble' &&
@@ -1361,6 +1420,17 @@ function cleanupAfterAlertResolved(): void {
     windows.bubbleCard.isVisible()
   ) {
     hideBubbleCardImmediate()
+  }
+  // 侧边小窗展开时，悬浮球穿透提醒处理完后自动重新隐藏悬浮球
+  if (
+    state.widgetMode === 'bubble' &&
+    state.sideOpen &&
+    !hasActiveUrgentAlert() &&
+    windows &&
+    !windows.bubble.isDestroyed() &&
+    windows.bubble.isVisible()
+  ) {
+    windows.bubble.hide()
   }
   syncFullscreenHideAfterAlertChange()
 }
@@ -1482,9 +1552,14 @@ async function flushDeferredAlerts(toastLabel: string): Promise<void> {
     broadcast()
     return
   }
+  if (petExitFsTimer) {
+    clearTimeout(petExitFsTimer)
+    petExitFsTimer = null
+  }
+  petHiddenByFullscreen = false
   const nowMs = Date.now()
   const queued = state.deferredAlerts.splice(0, state.deferredAlerts.length)
-  for (const item of queued.reverse()) {
+  for (const item of queued) {
     // 系统静默补弹后从真正可见的时刻重新起算复提醒间隔
     if (item.allDayScope === 'single' && item.urgent && item.taskId && db) {
       db.markReminderFired('task', item.taskId, nowMs)
@@ -1532,7 +1607,8 @@ async function deliverOrDeferAlert(item: AlertItem, normalToast?: string): Promi
 }
 
 function startFullscreenWatcher(): void {
-  if (fsPollTimer) return
+  // 常驻 WinForegroundWatcher 已在运行时由其单轨驱动退出全屏，避免双定时器竞态
+  if (winWatcher || fsPollTimer) return
   fsPollTimer = setInterval(async () => {
     const info = await getFullscreenStateCached()
     if (!info.isFullscreen) {
@@ -1987,6 +2063,14 @@ async function runCloudSyncNow(showFeedback = false): Promise<void> {
     } finally {
       suppressNextCloudSyncSchedule = false
     }
+    if (res.changedTasks && db) {
+      const dbRef = db
+      state.alerts = state.alerts.filter((a) => !a.taskId || dbRef.getTaskById(a.taskId)?.status === 'open')
+      state.deferredAlerts = state.deferredAlerts.filter(
+        (a) => !a.taskId || dbRef.getTaskById(a.taskId)?.status === 'open'
+      )
+      cleanupAfterAlertResolved()
+    }
     if (res.changedTasks || res.changedSettings) {
       ensureDesktopRollingRepeats(true)
     }
@@ -2101,7 +2185,50 @@ function performCreateNote(content: string): boolean {
   return true
 }
 
+function completeTaskIdempotent(taskId: string): void {
+  state.alerts = state.alerts.filter((a) => a.taskId !== taskId)
+  state.deferredAlerts = state.deferredAlerts.filter((a) => a.taskId !== taskId)
+  if (!db) return
+  const existing = db.getTaskById(taskId)
+  if (!existing) {
+    syncStateFromDb()
+    return
+  }
+  if (existing.status === 'done') {
+    syncStateFromDb()
+    showToast(`「${existing.title}」已完成`)
+    return
+  }
+  const res = db.toggleTask(taskId)
+  if (res?.task.repeatRule !== 'none' && res?.task.status === 'done') {
+    db.ensureRollingRepeatTasks(getWorkDate(new Date(), state.dayBoundaryHour))
+  }
+  syncStateFromDb()
+  if (res?.task.status === 'done') {
+    scheduleCloudSync()
+    rewardPetForAction(1, 4, 'taskDone', '白米饭 +1')
+    showToast(
+      res.spawnedTask
+        ? `已完成「${res.task.title}」，已生成下期任务`
+        : `已完成「${res.task.title}」`,
+      {
+        kind: 'uncomplete-task',
+        id: res.task.id,
+        spawnedTaskId: res.spawnedTask?.id ?? null
+      }
+    )
+  }
+}
+
 function performPetInteract(zone: 'head' | 'body'): boolean {
+  // 若此前点了 × 收起气泡但仍有未读提醒角标，单击桌宠优先重新展开提醒队列
+  if (state.alerts.length > 0 && state.petSpeech?.kind !== 'alert') {
+    if (presentNextPetAlert()) {
+      syncPetTimers()
+      broadcast()
+      return true
+    }
+  }
   if (!db) return false
   state.petProfile = db.recordPetInteraction(1)
   if (zone === 'head') {
@@ -2376,6 +2503,8 @@ function registerIpc(): void {
     computeRestingPetPose,
     cleanupAfterAlertResolved,
     presentNextPetAlert,
+    completeTaskIdempotent,
+    clearAllAlerts,
     muteAllDayAlertToday,
     openKazumi,
     performToggleTask,
@@ -2475,7 +2604,7 @@ if (!gotLock) {
   app.quit()
 } else {
   if (process.platform === 'win32') {
-    app.setAppUserModelId('ReminNote')
+    app.setAppUserModelId('com.wakawaka12.reminnote')
   }
 
   app.on('second-instance', () => openMain('schedule'))
@@ -2666,9 +2795,11 @@ if (!gotLock) {
       petHiddenByLock = false
       if (state.widgetMode === 'pet' && !petHiddenByFullscreen) {
         showActiveWidget()
+        if (state.alerts.length > 0) presentNextPetAlert()
       }
       if (windows) reapplyAllGlassMaterials(windows, state.material)
       syncPetTimers()
+      broadcast()
     })
     powerMonitor.on('suspend', () => {
       petHiddenByLock = true
@@ -2679,9 +2810,11 @@ if (!gotLock) {
       scheduler?.onSystemResume()
       if (state.widgetMode === 'pet' && !petHiddenByFullscreen) {
         showActiveWidget()
+        if (state.alerts.length > 0) presentNextPetAlert()
       }
       if (windows) reapplyAllGlassMaterials(windows, state.material)
       syncPetTimers()
+      broadcast()
       if (state.agyQuota.enabled) {
         void tickAgyQuotaWatcher()
       }

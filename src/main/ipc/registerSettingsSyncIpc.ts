@@ -29,7 +29,8 @@ function isMainSender(ctx: MainIpcContext, e: Electron.IpcMainInvokeEvent): bool
 export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
   const { state } = ctx
 
-  ipcMain.handle('kazumi:pick', async () => {
+  ipcMain.handle('kazumi:pick', async (e) => {
+    if (!isMainSender(ctx, e)) return null
     const win = ctx.getWindows()?.main
     const opts: Electron.OpenDialogOptions = {
       title: '选择 Kazumi 可执行文件',
@@ -45,7 +46,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
     return picked
   })
 
-  ipcMain.handle('backup:run', () => {
+  ipcMain.handle('backup:run', (e) => {
+    if (!isMainSender(ctx, e)) return state.backupInfo
     const db = ctx.getDb()
     const dataPaths = ctx.getDataPaths()
     if (!db || !dataPaths) return state.backupInfo
@@ -170,7 +172,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
     }
   )
 
-  ipcMain.handle('agy:pick-cli', async () => {
+  ipcMain.handle('agy:pick-cli', async (e) => {
+    if (!isMainSender(ctx, e)) return null
     const win = ctx.getWindows()?.main
     const opts: Electron.OpenDialogOptions = {
       title: '选择 agy 可执行文件',
@@ -207,7 +210,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle(
     'folder:open',
-    async (_e, kind: 'data' | 'notes' | 'attachments' | 'backups' | 'pets') => {
+    async (e, kind: 'data' | 'notes' | 'attachments' | 'backups' | 'pets') => {
+      if (!isMainSender(ctx, e)) return
       const dataPaths = ctx.getDataPaths()
       if (!dataPaths) return
       const target =
@@ -256,7 +260,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
     }
   })
 
-  ipcMain.handle('system:set-auto-launch', (_e, enabled: boolean) => {
+  ipcMain.handle('system:set-auto-launch', (e, enabled: boolean) => {
+    if (!isMainSender(ctx, e)) return
     if (!app.isPackaged) {
       state.autoLaunch = false
       ctx.showToast('开机自启仅在打包后的 ReminNote.exe 中生效')

@@ -26,8 +26,9 @@
 
             <TextView
                 android:id="@+id/widget_date"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
@@ -42,6 +43,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="7dp"
                 android:background="@drawable/widget_count_pill"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:paddingHorizontal="7dp"
                 android:paddingVertical="2dp"
                 android:text="0"
@@ -55,6 +58,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/widget_row_urgent_bg"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:paddingHorizontal="7dp"
                 android:paddingVertical="2dp"
                 android:textColor="@color/widget_urgent"
@@ -65,11 +70,12 @@
 
         <ImageView
             android:id="@+id/widget_add_btn"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
             android:background="@drawable/widget_plus_bg"
             android:contentDescription="快速记录"
-            android:padding="7dp"
+            android:padding="10dp"
             android:src="@drawable/ic_widget_plus" />
     </LinearLayout>
 

@@ -3,21 +3,21 @@
     android:id="@+id/widget_item_row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="34dp"
+    android:minHeight="36dp"
     android:background="@drawable/widget_row_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="4dp"
+    android:paddingStart="2dp"
     android:paddingEnd="9dp"
-    android:paddingTop="2dp"
-    android:paddingBottom="2dp">
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp">
 
     <ImageView
         android:id="@+id/widget_item_check"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:contentDescription="完成任务"
-        android:padding="7dp"
+        android:padding="10dp"
         android:src="@drawable/widget_check_ring" />
 
     <TextView
@@ -33,13 +33,43 @@
         android:textSize="13sp" />
 
     <TextView
-        android:id="@+id/widget_item_time"
+        android:id="@+id/widget_item_time_normal"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:background="@drawable/widget_time_pill"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:paddingHorizontal="7dp"
         android:paddingVertical="2dp"
         android:textColor="@color/widget_text_secondary"
         android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/widget_item_time_urgent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_time_pill"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingHorizontal="7dp"
+        android:paddingVertical="2dp"
+        android:textColor="@color/widget_urgent"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_item_time_anime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_time_pill"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingHorizontal="7dp"
+        android:paddingVertical="2dp"
+        android:textColor="@color/widget_anime"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </LinearLayout>

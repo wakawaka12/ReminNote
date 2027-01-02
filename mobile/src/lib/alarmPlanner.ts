@@ -1,5 +1,10 @@
 import dayjs from 'dayjs'
-import { computeSubReadySlot, getNextSubReadyTimestamp, selectTodayAiringAnime } from '@shared/anime'
+import {
+  computeSubReadySlot,
+  getAnimeReadyWorkWeekday,
+  getNextSubReadyTimestamp,
+  selectTodayAiringAnime
+} from '@shared/anime'
 import { formatWorkDateLabel, getWorkDate, shiftWorkDate } from '@shared/date'
 import { getTaskTriggerTimestamp, isWithinQuietHours } from '@shared/scheduler'
 import type { AllDayReminderInterval, AnimeItem, TaskItem } from '@shared/types'
@@ -261,8 +266,10 @@ export function buildWidgetSnapshot(
       return (a.startTime ?? '99:99').localeCompare(b.startTime ?? '99:99')
     })
 
-  // 混排当前逻辑日应看的连载新番（最多 2 条），与桌面端/移动端日程页统一口径
+  // 混排当前逻辑日实际播出的连载新番（最多 2 条），过滤非当日置顶番避免天天冒充今日新番
+  const todayWeekday = dayjs(workDate).day()
   const todayAnimeItems = selectTodayAiringAnime(anime, workDate, dayBoundaryHour)
+    .filter((a) => getAnimeReadyWorkWeekday(a, dayBoundaryHour) === todayWeekday)
     .slice(0, 2)
     .map((a) => {
       const slot = computeSubReadySlot(a.weekday, a.airTime, a.subOffsetMin)

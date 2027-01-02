@@ -28,6 +28,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
@@ -533,10 +535,21 @@ public class ReminNoteNativePlugin extends Plugin {
                             call.reject("Response too large");
                             return;
                         }
-                        byte[] data = respBody.bytes();
-                        if (data.length > MAX_HTTP_BODY_BYTES) {
-                            call.reject("Response too large");
-                            return;
+                        byte[] data;
+                        try (InputStream is = respBody.byteStream();
+                             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                            byte[] buf = new byte[8192];
+                            int total = 0;
+                            int read;
+                            while ((read = is.read(buf)) != -1) {
+                                total += read;
+                                if (total > MAX_HTTP_BODY_BYTES) {
+                                    call.reject("Response too large");
+                                    return;
+                                }
+                                out.write(buf, 0, read);
+                            }
+                            data = out.toByteArray();
                         }
                         if ("base64".equals(responseType)) {
                             ret.put("bodyBase64", Base64.encodeToString(data, Base64.NO_WRAP));

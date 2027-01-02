@@ -409,4 +409,41 @@ describe('enqueueAlertItem', () => {
 
     expect(queue.map((a) => a.id)).toEqual(['u1', 'u2', 'n1'])
   })
+
+  it('同 taskId 不同 id 的周期复弹提醒自动去重替换，避免重复入队', () => {
+    const first = makeAlert({ id: 'allday-urgent-t1-1000', taskId: 't1', urgent: true, sub: '09:00' })
+    const other = makeAlert({ id: 't2-2000', taskId: 't2', urgent: false, sub: '10:00' })
+    const second = makeAlert({ id: 'allday-urgent-t1-3000', taskId: 't1', urgent: true, sub: '12:00' })
+
+    let queue: AlertItem[] = []
+    queue = enqueueAlertItem(queue, first)
+    queue = enqueueAlertItem(queue, other)
+    queue = enqueueAlertItem(queue, second)
+
+    expect(queue.map((a) => a.id)).toEqual(['allday-urgent-t1-3000', 't2-2000'])
+  })
+
+  it('同 allDayScope + allDayWorkDate 的汇总提醒自动去重替换', () => {
+    const s1 = makeAlert({
+      id: 'allday-digest-1',
+      isSummary: true,
+      allDayScope: 'summary',
+      allDayWorkDate: '2027-01-03',
+      title: '旧汇总'
+    })
+    const s2 = makeAlert({
+      id: 'allday-digest-2',
+      isSummary: true,
+      allDayScope: 'summary',
+      allDayWorkDate: '2027-01-03',
+      title: '新汇总'
+    })
+
+    let queue: AlertItem[] = []
+    queue = enqueueAlertItem(queue, s1)
+    queue = enqueueAlertItem(queue, s2)
+
+    expect(queue).toHaveLength(1)
+    expect(queue[0].title).toBe('新汇总')
+  })
 })

@@ -79,6 +79,11 @@ export function BubbleCardView({ state }: { state: AppState }): React.JSX.Elemen
       className={`w-full h-full p-3 flex flex-col justify-between gap-2 overflow-hidden select-none ${
         state.material === 'none' ? 'glass-surface rounded-[14px]' : 'native-bubble-glass'
       }`}
+      style={{
+        boxShadow: isUrgent
+          ? 'inset 0 0 0 1px color-mix(in srgb, var(--accent-urgent) 42%, transparent)'
+          : undefined
+      }}
       onMouseEnter={() => window.reminnote.setBubbleHover('card', true)}
       onMouseLeave={() => window.reminnote.setBubbleHover('card', false)}
     >

@@ -111,6 +111,8 @@ export type PetSpeechPayload = {
   kind: 'chatter' | 'reaction' | 'alert'
   alertId?: string
   alertKind?: 'anime' | 'task' | 'quota'
+  allDayScope?: AlertItem['allDayScope']
+  isSummary?: boolean
   urgent?: boolean
   actionLabel?: string
   dismissLabel?: string

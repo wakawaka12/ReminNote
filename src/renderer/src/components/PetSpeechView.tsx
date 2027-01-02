@@ -36,6 +36,19 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
             ? '新番'
             : '到点'
 
+  const remainingCount =
+    speech.kind === 'alert'
+      ? state.alerts.filter((a) => a.id !== speech.alertId).length
+      : 0
+
+  const accentSoft = isUrgent
+    ? 'var(--accent-urgent-soft)'
+    : isQuotaAlert
+      ? 'var(--accent-spark-soft)'
+      : isAnimeAlert
+        ? 'var(--accent-anime-soft)'
+        : 'var(--accent-task-soft)'
+
   return (
     <div
       className={`w-full h-full p-2.5 flex flex-col justify-between overflow-hidden select-none ${
@@ -58,12 +71,12 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
           </span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {speech.kind === 'alert' && state.alerts.length > 1 && (
+          {remainingCount > 0 && (
             <span
-              className="px-1.5 py-[1px] rounded-full text-[10px] font-semibold tabular shrink-0"
+              className="px-1.5 py-[1px] rounded-full text-[10px] font-semibold tabular shrink-0 whitespace-nowrap"
               style={{ background: 'var(--ctrl-bg)', color: accentText }}
             >
-              还有 {state.alerts.length - 1} 条
+              还有 {remainingCount} 条
             </span>
           )}
           <button
@@ -112,21 +125,24 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
           <button
             type="button"
             onClick={() => void window.reminnote.petSpeechAction()}
-            className="flex-1 py-1.5 rounded-[8px] text-[12px] font-semibold text-white cursor-pointer"
-            style={{ background: accentColor }}
+            className="flex-1 py-1.5 rounded-[8px] text-[12px] font-semibold cursor-pointer border whitespace-nowrap shrink-0"
+            style={{
+              background: accentSoft,
+              color: accentText,
+              borderColor: accentColor
+            }}
           >
             {speech.actionLabel}
           </button>
           {speech.kind === 'alert' &&
-            speech.alertId &&
+            Boolean(speech.alertId) &&
             speech.alertKind !== 'quota' &&
-            speech.dismissLabel !== '今日静默' &&
-            speech.actionLabel !== '查看计划' &&
-            speech.actionLabel !== '打开日程' && (
+            !speech.isSummary &&
+            !speech.allDayScope && (
               <button
                 type="button"
                 onClick={() => void window.reminnote.resolveAlert(speech.alertId!, 'snooze', 15)}
-                className="ctrl-btn px-2 py-1.5 text-[12px] font-semibold tabular"
+                className="ctrl-btn px-2 py-1.5 text-[12px] font-semibold tabular whitespace-nowrap shrink-0"
                 data-tip="稍后 15 分钟再提醒"
               >
                 15m
@@ -135,9 +151,11 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
           <button
             type="button"
             onClick={() =>
-              void window.reminnote.petDismissSpeech(speech.dismissLabel === '今日静默')
+              void window.reminnote.petDismissSpeech(
+                speech.allDayScope === 'single' || speech.allDayScope === 'summary'
+              )
             }
-            className="ctrl-btn px-2.5 py-1.5 text-[12px] font-semibold"
+            className="ctrl-btn px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0"
           >
             {speech.dismissLabel ?? '知道了'}
           </button>
