@@ -59,7 +59,7 @@ export function MainScheduleTab(props: MainScheduleTabProps): React.JSX.Element 
                     data-tip="上一周"
                     aria-label="上一周"
                   >
-                    <ChevronLeft size={13} strokeWidth={1.75} />
+                    <ChevronsLeft size={13} strokeWidth={1.75} />
                   </button>
                   <div ref={calendarRef} className="relative">
                     <button
@@ -269,7 +269,7 @@ export function MainScheduleTab(props: MainScheduleTabProps): React.JSX.Element 
                     data-tip="下一周"
                     aria-label="下一周"
                   >
-                    <ChevronRight size={13} strokeWidth={1.75} />
+                    <ChevronsRight size={13} strokeWidth={1.75} />
                   </button>
                   {!isViewingToday && (
                     <button

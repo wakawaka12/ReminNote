@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { getAttachmentBlob } from '../lib/db'
 

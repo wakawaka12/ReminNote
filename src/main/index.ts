@@ -260,7 +260,6 @@ let cloudSync: ReminNoteCloudSync | null = null
 let cloudSyncDebounceTimer: NodeJS.Timeout | null = null
 let cloudSyncPollTimer: NodeJS.Timeout | null = null
 let cloudSyncStartTimer: NodeJS.Timeout | null = null
-let lastSyncedTasksRevision = -1
 let lastSyncDirtySignature = ''
 let suppressNextCloudSyncSchedule = false
 
@@ -274,6 +273,10 @@ const WIDGET_HIT_TEST_INTERVAL_MS = 80
 let widgetHitTestTimer: NodeJS.Timeout | null = null
 let lastPetIgnoreMouse = true
 let lastBubbleIgnoreMouse = true
+
+function resetPetIgnoreMouseCache(): void {
+  lastPetIgnoreMouse = true
+}
 
 function applyPetIgnoreMouse(ignore: boolean): void {
   if (!windows || windows.pet.isDestroyed()) return
@@ -628,15 +631,6 @@ function showActiveWidget(): void {
       windows.bubble.showInactive()
     }
   }
-  syncPetTimers()
-}
-
-function hideActiveWidget(): void {
-  if (!windows) return
-  hideBubbleCardImmediate()
-  hidePetPopupsImmediate()
-  if (!windows.bubble.isDestroyed()) windows.bubble.hide()
-  if (!windows.pet.isDestroyed()) windows.pet.hide()
   syncPetTimers()
 }
 
@@ -1157,7 +1151,6 @@ function syncStateFromDb(): void {
     scheduleCloudSync()
   }
   lastSyncDirtySignature = dirtySig
-  lastSyncedTasksRevision = state.tasksRevision
 }
 
 function buildRedactedState(): AppState {
@@ -2283,6 +2276,8 @@ function registerIpc(): void {
     setSyncProgressClearTimer: (t) => { syncProgressClearTimer = t },
     toAssetUrl,
     syncStateFromDb,
+    buildRedactedState,
+    resetPetIgnoreMouseCache,
     broadcast,
     showToast,
     syncNativeTheme,

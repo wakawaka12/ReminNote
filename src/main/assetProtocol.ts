@@ -94,7 +94,11 @@ export function registerAssetProtocol({ getDataPaths, isPackaged }: AssetProtoco
         realRoot.endsWith('\\') || realRoot.endsWith('/')
           ? realRoot
           : `${realRoot}${process.platform === 'win32' ? '\\' : '/'}`
-      if (!realTarget.startsWith(prefix)) {
+      const inRoot =
+        process.platform === 'win32'
+          ? realTarget.toLowerCase().startsWith(prefix.toLowerCase())
+          : realTarget.startsWith(prefix)
+      if (!inRoot) {
         return new Response('Forbidden', { status: 403 })
       }
     } catch {

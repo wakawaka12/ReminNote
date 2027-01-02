@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Tv } from 'lucide-react'
 import { buildPosterCandidateUrls } from '@shared/anime'
 

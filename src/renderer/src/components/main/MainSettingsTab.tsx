@@ -382,6 +382,7 @@ export function MainSettingsTab(props: MainSettingsTabProps): React.JSX.Element 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    aria-label="返回设置主页"
                     onClick={() => setSettingsSection('root')}
                     className="ctrl-btn h-7 px-2 flex items-center gap-0.5 text-xs font-semibold shrink-0"
                   >

@@ -42,10 +42,12 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
   let petDragStartWinX = 0
   let petDragStartWinY = 0
 
-  ipcMain.handle('state:get', () => {
+  ipcMain.handle('state:get', (e) => {
     ctx.syncStateFromDb()
     ctx.refreshWindowsTransparency()
-    return state
+    const mainWc = ctx.getWindows()?.main.webContents
+    const isMain = Boolean(mainWc && !mainWc.isDestroyed() && e.sender === mainWc)
+    return isMain ? state : ctx.buildRedactedState()
   })
 
   ipcMain.handle('skin:set', (_e, skin: SkinId) => {
@@ -409,6 +411,7 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
         allowDock
       )
       windows.pet = nextWin
+      ctx.resetPetIgnoreMouseCache()
       if (!oldWin.isDestroyed()) oldWin.destroy()
       const [nx, ny] = nextWin.getPosition()
       const finalSnap = snapPetToDisplay(nx, ny, nextWinSize, allowDock)
@@ -672,10 +675,10 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
     ctx.broadcast()
   })
 
-  ipcMain.handle('pet:dismiss-speech', (_e, muteToday?: boolean) => {
+  ipcMain.handle('pet:dismiss-speech', (_e, muteToday?: boolean, keepAlert?: boolean) => {
     const alertId = state.petSpeech?.kind === 'alert' ? state.petSpeech.alertId : undefined
     ctx.hidePetSpeechImmediate()
-    if (alertId) {
+    if (alertId && !keepAlert) {
       const target = state.alerts.find((a) => a.id === alertId)
       if (
         muteToday &&
@@ -686,7 +689,9 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
       }
       state.alerts = state.alerts.filter((a) => a.id !== alertId)
     }
-    ctx.cleanupAfterAlertResolved()
+    if (!keepAlert) {
+      ctx.cleanupAfterAlertResolved()
+    }
     state.petPose = ctx.computeRestingPetPose()
     ctx.syncPetTimers()
     ctx.broadcast()

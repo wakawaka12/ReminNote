@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Pin,
   Play,
@@ -174,8 +174,13 @@ export function AnimeTab({
     try {
       const list = await fetchMobileBangumiCalendar()
       setDiscoverList(sortBangumiCandidates(list, 'rank_asc'))
-    } catch {
-      onToast('加载失败，请检查代理或在设置→Bangumi 配置反代')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      onToast(
+        msg
+          ? `加载失败（${msg}），请检查代理或在设置→Bangumi 配置反代`
+          : '加载失败，请检查代理或在设置→Bangumi 配置反代'
+      )
     } finally {
       setDiscoverLoading(false)
     }
@@ -189,8 +194,13 @@ export function AnimeTab({
       const list = await searchMobileBangumi(searchKey)
       setDiscoverList(sortBangumiCandidates(list, 'score_desc'))
       setDiscoverDay('all')
-    } catch {
-      onToast('搜索失败，请检查代理或在设置→Bangumi 配置反代')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      onToast(
+        msg
+          ? `搜索失败（${msg}），请检查代理或在设置→Bangumi 配置反代`
+          : '搜索失败，请检查代理或在设置→Bangumi 配置反代'
+      )
     } finally {
       setDiscoverLoading(false)
     }
@@ -264,7 +274,7 @@ export function AnimeTab({
                   setSelectedTab(t.id)
                   setVisibleCount(MOBILE_ANIME_PAGE_SIZE)
                 }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 tabular flex items-center gap-1"
+                className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold shrink-0 tabular flex items-center gap-1"
                 style={{
                   background: active ? 'var(--surface)' : 'transparent',
                   color: active ? 'var(--anime)' : 'var(--text-sub)'
@@ -550,6 +560,9 @@ export function AnimeTab({
                 />
               </div>
               <div className="flex flex-wrap items-center gap-1">
+                <span className="text-[11px] mr-0.5" style={{ color: 'var(--text-sub)' }}>
+                  熟肉
+                </span>
                 {[0, 30, 45, 60, 90, 120].map((m) => (
                   <button
                     key={m}

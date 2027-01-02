@@ -54,10 +54,11 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
         </div>
         <button
           type="button"
-          onClick={() => void window.reminnote.petDismissSpeech(false)}
+          onClick={() => void window.reminnote.petDismissSpeech(false, true)}
           className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer hover:opacity-80 shrink-0"
           style={{ background: 'var(--ctrl-bg)', color: 'var(--text-muted)' }}
-          data-tip="关闭气泡（不静默今日）"
+          data-tip="收起气泡（保留未读角标）"
+          aria-label="收起气泡"
         >
           <X size={11} strokeWidth={2.5} />
         </button>

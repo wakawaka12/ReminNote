@@ -59,6 +59,8 @@ export type MainIpcContext = {
 
   toAssetUrl: (fileName: string) => string
   syncStateFromDb: () => void
+  buildRedactedState: () => AppState
+  resetPetIgnoreMouseCache: () => void
   broadcast: () => void
   showToast: (text: string, undoAction?: UndoAction) => void
   syncNativeTheme: (skin: AppState['skin']) => void

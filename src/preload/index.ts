@@ -97,7 +97,8 @@ const api: ReminNoteApi = {
   petFeed: () => ipcRenderer.invoke('pet:feed'),
   petOpenMenu: () => ipcRenderer.send('pet:open-menu'),
   petCloseMenu: () => ipcRenderer.send('pet:close-menu'),
-  petDismissSpeech: (muteToday?: boolean) => ipcRenderer.invoke('pet:dismiss-speech', muteToday),
+  petDismissSpeech: (muteToday?: boolean, keepAlert?: boolean) =>
+    ipcRenderer.invoke('pet:dismiss-speech', muteToday, keepAlert),
   petSpeechAction: () => ipcRenderer.invoke('pet:speech-action'),
   petSnapToTaskbar: () => ipcRenderer.invoke('pet:snap-taskbar'),
   petToggleDock: () => ipcRenderer.invoke('pet:toggle-dock'),

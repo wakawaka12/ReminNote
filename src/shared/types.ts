@@ -555,7 +555,7 @@ export interface ReminNoteApi {
   petFeed: () => Promise<void>
   petOpenMenu: () => void
   petCloseMenu: () => void
-  petDismissSpeech: (muteToday?: boolean) => Promise<void>
+  petDismissSpeech: (muteToday?: boolean, keepAlert?: boolean) => Promise<void>
   petSpeechAction: () => Promise<void>
   petSnapToTaskbar: () => Promise<void>
   petToggleDock: () => Promise<void>

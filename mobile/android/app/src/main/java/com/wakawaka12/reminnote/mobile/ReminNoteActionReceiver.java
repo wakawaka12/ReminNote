@@ -129,7 +129,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
                         .addHeader("Authorization", "Bearer " + token)
                         .post(body)
                         .build();
-                try (Response resp = ReminNoteNativePlugin.getSharedHttpClient().newCall(request).execute()) {
+                try (Response resp = ReminNoteNativePlugin.getQuickActionHttpClient().newCall(request).execute()) {
                     // 消费响应体释放连接池
                     if (resp.body() != null) resp.body().close();
                 }

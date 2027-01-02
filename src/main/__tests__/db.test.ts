@@ -677,7 +677,6 @@ describe('ReminNoteDb & Markdown archive', () => {
   })
 
   it('applyRemoteSyncBundle 按 bgmSubjectId 去重合并不同 id 的番剧记录', () => {
-    const now = 1700000000000
     db.upsertAnimeFromBangumi({
       bgmSubjectId: 400602,
       title: '葬送的芙莉莲',

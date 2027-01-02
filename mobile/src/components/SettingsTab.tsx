@@ -428,9 +428,15 @@ export function SettingsTab({
                   }}
                 />
                 {/xiaomi|redmi|poco/i.test(health.manufacturer || '') && (
-                  <div className="px-2.5 text-[11px]" style={{ color: 'var(--accent)' }}>
-                    小米 / HyperOS 需在通知管理另开「悬浮通知」
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void openPermissionSettings('notifications')}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium flex items-center justify-between gap-1"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    <span>小米 / HyperOS 需另开「悬浮通知」· 点此去开启</span>
+                    <ChevronRight size={13} className="shrink-0" />
+                  </button>
                 )}
                 {needsExactAlarmCheck && (
                   <HealthRow
@@ -495,7 +501,7 @@ export function SettingsTab({
                     key={h}
                     type="button"
                     onClick={() => void onUpdateSetting('dayBoundaryHour', String(h))}
-                    className="px-2.5 py-1 rounded-lg font-semibold tabular"
+                    className="min-h-[36px] px-2.5 rounded-lg font-semibold tabular"
                     style={{
                       background: dayBoundary === h ? 'var(--accent)' : 'var(--surface-subtle)',
                       color: dayBoundary === h ? 'var(--on-accent)' : 'var(--text-sub)'
@@ -522,7 +528,7 @@ export function SettingsTab({
                     key={h}
                     type="button"
                     onClick={() => void onUpdateSetting('allDayReminderIntervalHours', String(h))}
-                    className="px-2.5 py-1 rounded-lg font-semibold tabular"
+                    className="min-h-[36px] px-2.5 rounded-lg font-semibold tabular"
                     style={{
                       background: allDayInterval === h ? 'var(--accent)' : 'var(--surface-subtle)',
                       color: allDayInterval === h ? 'var(--on-accent)' : 'var(--text-sub)'
@@ -541,7 +547,7 @@ export function SettingsTab({
               <button
                 type="button"
                 onClick={() => void onUpdateSetting('allDayEvePreviewEnabled', evePreview ? '0' : '1')}
-                className="px-3 py-1 rounded-lg font-semibold"
+                className="min-h-[36px] px-3 rounded-lg font-semibold"
                 style={{
                   background: evePreview ? 'var(--spark-soft)' : 'var(--surface-subtle)',
                   color: evePreview ? 'var(--spark)' : 'var(--text-muted)'
@@ -634,7 +640,7 @@ export function SettingsTab({
                       key={id}
                       type="button"
                       onClick={() => void toggleSyncType(id)}
-                      className="px-2.5 py-1 rounded-lg font-semibold"
+                      className="min-h-[36px] px-2.5 rounded-lg font-semibold"
                       style={{
                         background: syncTypes.includes(id) ? 'var(--anime-soft)' : 'var(--surface-subtle)',
                         color: syncTypes.includes(id) ? 'var(--anime)' : 'var(--text-muted)'
@@ -672,7 +678,7 @@ export function SettingsTab({
                     key={id}
                     type="button"
                     onClick={() => void onUpdateSetting('mobileExternalPlayer', id)}
-                    className="px-2.5 py-1 rounded-lg font-semibold"
+                    className="min-h-[36px] px-2.5 rounded-lg font-semibold"
                     style={{
                       background: externalPlayer === id ? 'var(--anime-soft)' : 'var(--surface-subtle)',
                       color: externalPlayer === id ? 'var(--anime)' : 'var(--text-sub)'
@@ -829,7 +835,7 @@ export function SettingsTab({
               key={id}
               type="button"
               onClick={() => onThemeChange(id)}
-              className="px-2.5 py-1 rounded-lg font-semibold"
+              className="min-h-[36px] px-2.5 rounded-lg font-semibold"
               style={{
                 background: themePref === id ? 'var(--surface)' : 'transparent',
                 color: themePref === id ? 'var(--text)' : 'var(--text-sub)'

@@ -179,7 +179,7 @@ export function registerAnimeIpc(ctx: MainIpcContext): void {
   ipcMain.handle(
     'bangumi:config',
     (
-      _e,
+      e,
       payload: {
         username: string
         token?: string
@@ -187,6 +187,8 @@ export function registerAnimeIpc(ctx: MainIpcContext): void {
         syncTypes?: AnimeCollectionStatus[]
       }
     ) => {
+      const mainWc = ctx.getWindows()?.main.webContents
+      if (!mainWc || mainWc.isDestroyed() || e.sender !== mainWc) return
       const db = ctx.getDb()
       state.bangumiUsername = payload.username.trim()
       db?.setSetting('bangumiUsername', state.bangumiUsername)
@@ -294,7 +296,7 @@ export function registerAnimeIpc(ctx: MainIpcContext): void {
       }[] = []
 
       const persistCategory = (
-        status: AnimeCollectionStatus,
+        _status: AnimeCollectionStatus,
         entries: BangumiCollectionEntry[]
       ): void => {
         const curDb = ctx.getDb()

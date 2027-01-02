@@ -48,9 +48,7 @@ export function GlassTooltipLayer(): React.JSX.Element | null {
       setPos({ left: 0, top: 0, ready: false })
     }
 
-    const handleMouseOver = (e: MouseEvent): void => {
-      const raw = e.target as HTMLElement | null
-      const el = raw?.closest?.('[data-tip]') as HTMLElement | null
+    const showTipFor = (el: HTMLElement | null): void => {
       if (!el) {
         if (targetRef.current) hide()
         return
@@ -75,7 +73,26 @@ export function GlassTooltipLayer(): React.JSX.Element | null {
       }, 300)
     }
 
+    const handleMouseOver = (e: MouseEvent): void => {
+      const raw = e.target as HTMLElement | null
+      const el = raw?.closest?.('[data-tip]') as HTMLElement | null
+      showTipFor(el)
+    }
+
+    const handleFocusIn = (e: FocusEvent): void => {
+      const raw = e.target as HTMLElement | null
+      const el = raw?.closest?.('[data-tip]') as HTMLElement | null
+      if (el) showTipFor(el)
+    }
+
     const handleMouseOut = (e: MouseEvent): void => {
+      if (!targetRef.current) return
+      const related = e.relatedTarget as Node | null
+      if (related && targetRef.current.contains(related)) return
+      hide()
+    }
+
+    const handleFocusOut = (e: FocusEvent): void => {
       if (!targetRef.current) return
       const related = e.relatedTarget as Node | null
       if (related && targetRef.current.contains(related)) return
@@ -88,6 +105,8 @@ export function GlassTooltipLayer(): React.JSX.Element | null {
 
     document.addEventListener('mouseover', handleMouseOver)
     document.addEventListener('mouseout', handleMouseOut)
+    document.addEventListener('focusin', handleFocusIn)
+    document.addEventListener('focusout', handleFocusOut)
     document.addEventListener('mousedown', hide, true)
     document.addEventListener('scroll', hide, true)
     document.addEventListener('keydown', handleEscape)
@@ -97,6 +116,8 @@ export function GlassTooltipLayer(): React.JSX.Element | null {
       clearTimer()
       document.removeEventListener('mouseover', handleMouseOver)
       document.removeEventListener('mouseout', handleMouseOut)
+      document.removeEventListener('focusin', handleFocusIn)
+      document.removeEventListener('focusout', handleFocusOut)
       document.removeEventListener('mousedown', hide, true)
       document.removeEventListener('scroll', hide, true)
       document.removeEventListener('keydown', handleEscape)

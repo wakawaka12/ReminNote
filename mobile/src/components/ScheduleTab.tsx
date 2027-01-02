@@ -1,8 +1,7 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import {
   AlertCircle,
-  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -215,7 +214,7 @@ export function ScheduleTab({
             <button
               type="button"
               onClick={() => onSelectDate(shiftWorkDate(selectedDate, -7))}
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
+              className="w-9 h-9 rounded-lg flex items-center justify-center"
               style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
               aria-label="上一周"
             >
@@ -226,12 +225,12 @@ export function ScheduleTab({
               todayDate={todayWorkDate}
               onChange={onSelectDate}
               displayMode="short"
-              className="h-8 px-2.5 rounded-lg text-xs font-medium"
+              className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium"
             />
             <button
               type="button"
               onClick={() => onSelectDate(shiftWorkDate(selectedDate, 7))}
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
+              className="w-9 h-9 rounded-lg flex items-center justify-center"
               style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
               aria-label="下一周"
             >

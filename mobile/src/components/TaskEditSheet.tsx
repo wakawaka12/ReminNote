@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ImagePlus, Trash2, X } from 'lucide-react'
 import type { TaskItem, TaskKind, TaskRepeatRule, UpdateTaskInput } from '@shared/types'
 import { saveImageFileToLocal } from '../lib/imageUtils'

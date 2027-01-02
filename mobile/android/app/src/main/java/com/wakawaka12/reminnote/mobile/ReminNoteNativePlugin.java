@@ -74,9 +74,19 @@ public class ReminNoteNativePlugin extends Plugin {
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .build();
+    private static final OkHttpClient QUICK_ACTION_HTTP_CLIENT = SHARED_HTTP_CLIENT.newBuilder()
+            .callTimeout(6, TimeUnit.SECONDS)
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.SECONDS)
+            .build();
 
     static OkHttpClient getSharedHttpClient() {
         return SHARED_HTTP_CLIENT;
+    }
+
+    static OkHttpClient getQuickActionHttpClient() {
+        return QUICK_ACTION_HTTP_CLIENT;
     }
 
     static ExecutorService getBackgroundExecutor() {

@@ -863,6 +863,7 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
       <div className="flex-1 flex overflow-hidden">
         {/* 左侧 4 页极简导航 */}
         <nav
+          aria-label="主导航"
           className="w-[196px] shrink-0 p-3 border-r flex flex-col justify-between"
           style={{ borderColor: 'var(--glass-border)' }}
         >
@@ -873,6 +874,7 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => {
                     setPage(item.id)
                     if (item.id === 'settings') setSettingsSection('root')
@@ -1079,6 +1081,9 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
       {/* 图片点击放大预览弹层 */}
       {previewImageUrl && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="图片预览"
           className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm"
           onClick={() => setPreviewImageUrl(null)}
         >

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import { Archive, CalendarPlus, ExternalLink, Sparkles, Trash2 } from 'lucide-react'
 import type { NoteItem } from '@shared/types'

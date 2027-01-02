@@ -21,6 +21,11 @@ import { detectKazumiPath, isKazumiPathAvailable } from '../kazumi'
 import { encryptSecret } from '../secretStore'
 import type { MainIpcContext } from './types'
 
+function isMainSender(ctx: MainIpcContext, e: Electron.IpcMainInvokeEvent): boolean {
+  const mainWc = ctx.getWindows()?.main.webContents
+  return Boolean(mainWc && !mainWc.isDestroyed() && e.sender === mainWc)
+}
+
 export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
   const { state } = ctx
 
@@ -82,7 +87,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('endpoints:get', () => ({ ...getPublicEndpoints() }))
 
-  ipcMain.handle('endpoints:save', (_e, payload: Partial<PublicEndpointsConfig>) => {
+  ipcMain.handle('endpoints:save', (e, payload: Partial<PublicEndpointsConfig>) => {
+    if (!isMainSender(ctx, e)) return getPublicEndpoints()
     const dataPaths = ctx.getDataPaths()
     if (!dataPaths) return getPublicEndpoints()
     const clean: PublicEndpointsConfig = {
@@ -270,7 +276,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
     return info
   })
 
-  ipcMain.handle('bridge:set-config', async (_e, payload: { enabled?: boolean; port?: number }) => {
+  ipcMain.handle('bridge:set-config', async (e, payload: { enabled?: boolean; port?: number }) => {
+    if (!isMainSender(ctx, e)) return ctx.buildRedactedState().localBridge
     const db = ctx.getDb()
     if (typeof payload.enabled === 'boolean') {
       state.localBridge.enabled = payload.enabled
@@ -300,7 +307,8 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
     return state.localBridge
   })
 
-  ipcMain.handle('bridge:regenerate-token', async () => {
+  ipcMain.handle('bridge:regenerate-token', async (e) => {
+    if (!isMainSender(ctx, e)) return ctx.buildRedactedState().localBridge
     state.localBridge.token = ctx.generateLocalBridgeToken()
     ctx.getDb()?.setSetting('localBridgeToken', encryptSecret(state.localBridge.token))
     await ctx.syncLocalBridgeState()
@@ -311,7 +319,7 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
   ipcMain.handle(
     'sync:set-config',
     async (
-      _e,
+      e,
       payload: {
         enabled?: boolean
         mode?: 'webdav' | 'server'
@@ -322,6 +330,7 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
         webdavPassword?: string
       }
     ) => {
+      if (!isMainSender(ctx, e)) return ctx.buildRedactedState().cloudSync
       const db = ctx.getDb()
       if (payload.mode === 'webdav' || payload.mode === 'server') {
         state.cloudSync.mode = payload.mode
@@ -385,12 +394,14 @@ export function registerSettingsSyncIpc(ctx: MainIpcContext): void {
     }
   )
 
-  ipcMain.handle('sync:now', async () => {
+  ipcMain.handle('sync:now', async (e) => {
+    const isMain = isMainSender(ctx, e)
     await ctx.runCloudSyncNow(true)
-    return state.cloudSync
+    return isMain ? state.cloudSync : ctx.buildRedactedState().cloudSync
   })
 
-  ipcMain.handle('sync:export-pairing', () => {
+  ipcMain.handle('sync:export-pairing', (e) => {
+    if (!isMainSender(ctx, e)) return ''
     if (state.cloudSync.mode === 'webdav') {
       return encodeWebDavPairingCode(
         state.cloudSync.webdavUrl,

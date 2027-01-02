@@ -1,12 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { basename, join } from 'node:path'
 import dayjs from 'dayjs'
 import { detectImageMagic } from '../shared/sync'
 import type { NoteItem } from '../shared/types'
 import type { DataPaths } from './paths'
 
-const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 
 function detectImageExt(buf: Buffer): string | null {
@@ -45,9 +44,7 @@ export function saveAttachmentFromFile(attachmentsDir: string, srcFilePath: stri
   if (!detectedExt) {
     throw new Error('仅支持有效的 PNG / JPEG / WEBP / GIF 图片')
   }
-  const rawExt = extname(srcFilePath).toLowerCase()
-  const safeExt = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : detectedExt
-  const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}${safeExt}`
+  const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}${detectedExt}`
   writeFileSync(join(attachmentsDir, fileName), buf)
   return fileName
 }
