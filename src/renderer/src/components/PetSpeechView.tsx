@@ -25,11 +25,22 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
         ? 'var(--accent-anime-text)'
         : 'var(--accent-task-text)'
 
+  const alertBadge =
+    speech.kind !== 'alert'
+      ? null
+      : isUrgent
+        ? '紧急'
+        : isQuotaAlert
+          ? '额度'
+          : isAnimeAlert
+            ? '新番'
+            : '到点'
+
   return (
     <div
-      className={`w-full h-full p-2.5 flex flex-col justify-between gap-2 overflow-hidden select-none ${
-        state.material === 'none' ? 'glass-surface rounded-[14px]' : 'native-bubble-glass'
-      }`}
+      className={`w-full h-full p-2.5 flex flex-col justify-between overflow-hidden select-none ${
+        speech.title ? 'gap-1.5' : 'gap-2'
+      } ${state.material === 'none' ? 'glass-surface rounded-[14px]' : 'native-bubble-glass'}`}
     >
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
@@ -38,7 +49,7 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
             style={{ background: accentColor, boxShadow: `0 0 8px ${accentColor}` }}
           />
           <span className="text-[11px] font-semibold truncate" style={{ color: accentText }}>
-            {isUrgent ? `${speech.speaker} · 紧急` : speech.speaker}
+            {alertBadge ? `${speech.speaker} · ${alertBadge}` : speech.speaker}
           </span>
         </div>
         <button
@@ -52,12 +63,33 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
         </button>
       </div>
 
-      <div
-        className="flex-1 text-[12px] leading-[1.45] line-clamp-2 flex items-center min-h-0"
-        style={{ color: 'var(--text-main)' }}
-      >
-        {speech.text}
-      </div>
+      {speech.title ? (
+        <div className="flex-1 flex flex-col justify-center gap-0.5 min-h-0">
+          <div
+            className="text-[13px] font-semibold leading-[1.35] line-clamp-2 break-words"
+            style={{ color: 'var(--text-main)' }}
+            title={speech.title}
+          >
+            {speech.title}
+          </div>
+          {(speech.sub || speech.text) && (
+            <div
+              className="text-[11px] leading-[1.35] truncate tabular"
+              style={{ color: 'var(--text-sub)' }}
+              title={speech.sub || speech.text}
+            >
+              {speech.sub || speech.text}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          className="flex-1 text-[12px] leading-[1.45] line-clamp-2 flex items-center min-h-0"
+          style={{ color: 'var(--text-main)' }}
+        >
+          {speech.text}
+        </div>
+      )}
 
       {speech.actionLabel && (
         <div className="flex items-center gap-1.5 shrink-0">

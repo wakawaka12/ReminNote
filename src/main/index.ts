@@ -889,6 +889,8 @@ function hasActiveUrgentAlert(): boolean {
 function showPetSpeech(
   text: string,
   options: {
+    title?: string
+    sub?: string
     kind: 'chatter' | 'reaction' | 'alert'
     durationMs?: number
     alertId?: string
@@ -915,6 +917,8 @@ function showPetSpeech(
   const currentId = petSpeechId
   state.petSpeech = {
     id: currentId,
+    title: options.title,
+    sub: options.sub,
     text,
     speaker: skin?.summary.name ?? '大肥鱼',
     kind: options.kind,
@@ -1485,20 +1489,11 @@ function deliverAlert(item: AlertItem): void {
     const skin = getCurrentPetSkin()
     const bucket: PetDialogueBucket = item.kind === 'anime' ? 'alertAnime' : 'alertTask'
     const picked = skin ? pickDialogueLine(skin.dialogue, bucket) : null
-    const alertLabel = item.kind === 'anime' ? `《${item.title}》` : item.title
-    const line =
-      item.kind === 'quota'
-        ? isUrgent
-          ? `【紧急】${item.title}`
-          : `${item.title}（${item.sub}）`
-        : isUrgent
-          ? `【紧急】${item.title}`
-          : picked
-            ? `${picked} · ${alertLabel}`
-            : item.kind === 'anime'
-              ? `新番更新：${alertLabel}`
-              : `计划到点：${alertLabel}`
-    showPetSpeech(line, {
+    const alertTitle = item.kind === 'anime' ? `《${item.title}》` : item.title
+    const fallbackLine = picked ?? (item.kind === 'anime' ? '新番已更新' : '提醒时间到')
+    showPetSpeech(fallbackLine, {
+      title: alertTitle,
+      sub: item.sub,
       kind: 'alert',
       alertId: item.id,
       alertKind: item.kind,
@@ -1688,7 +1683,7 @@ async function scheduleAlert(kind: 'anime' | 'task', delaySec = 0): Promise<void
           kind: 'task',
           taskId: nextTask?.id,
           title: nextTask ? `${nextTask.startTime ?? '全天'} ${nextTask.title}` : '今日暂无待办计划',
-          sub: nextTask ? '到点提醒 · 悬停气泡直接完成或推迟' : '可在「日程」或按快录热键添加计划',
+          sub: nextTask ? '到点提醒' : '示例测试计划',
           createdAt: Date.now()
         }
 

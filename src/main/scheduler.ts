@@ -82,9 +82,7 @@ export class ReminderScheduler {
       taskId: task.id,
       urgent: task.urgent,
       title: task.title,
-      sub: task.urgent
-        ? `${timeLabel} 紧急到点 · 已穿透免打扰/全屏/静音`
-        : `${timeLabel} 到点提醒 · 悬停气泡直接完成或推迟`,
+      sub: task.urgent ? `${timeLabel} 紧急到点` : `${timeLabel} 到点`,
       createdAt: nowMs
     }
   }

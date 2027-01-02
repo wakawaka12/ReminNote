@@ -21,9 +21,9 @@ export const PET_WIN_SIZES: Record<PetScale, number> = {
   md: 168,
   lg: 192
 }
-export const PET_SPEECH_WIDTH = 272
+export const PET_SPEECH_WIDTH = 284
 export const PET_SPEECH_HEIGHT_COMPACT = 86
-export const PET_SPEECH_HEIGHT_ACTION = 122
+export const PET_SPEECH_HEIGHT_ACTION = 138
 export const PET_MENU_WIDTH = 216
 export const PET_MENU_HEIGHT = 340
 export const TASKBAR_SNAP_DIST = 48

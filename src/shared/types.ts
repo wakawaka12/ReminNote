@@ -104,6 +104,8 @@ export type PetSkinSummary = {
 
 export type PetSpeechPayload = {
   id: number
+  title?: string
+  sub?: string
   text: string
   speaker: string
   kind: 'chatter' | 'reaction' | 'alert'
