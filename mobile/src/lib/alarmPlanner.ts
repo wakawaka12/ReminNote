@@ -268,7 +268,7 @@ export function buildWidgetSnapshot(
       const slot = computeSubReadySlot(a.weekday, a.airTime, a.subOffsetMin)
       return {
         id: `anime::${a.id}`,
-        title: `追番 · ${a.title}`,
+        title: a.title,
         timeLabel: slot.readyTime,
         urgent: false,
         isAllDay: false,
@@ -311,6 +311,7 @@ export function buildWidgetSnapshot(
     workDate,
     dateLabel: formatWorkDateLabel(workDate),
     openCount: todayOpen.length + todayAnimeItems.length,
+    overdueCount,
     nextHint,
     tasks: [...todayAnimeItems, ...taskRows],
     openTaskIds: tasks.filter((t) => t.status === 'open').map((t) => t.id),

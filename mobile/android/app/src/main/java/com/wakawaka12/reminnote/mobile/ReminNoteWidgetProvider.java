@@ -39,13 +39,13 @@ public class ReminNoteWidgetProvider extends AppWidgetProvider {
 
         String dateLabel = "今日日程";
         int openCount = 0;
-        String nextHint = "点击打开同步日程";
+        int overdueCount = 0;
         boolean hasTasks = false;
         try {
             JSONObject obj = new JSONObject(ReminNoteStore.getWidgetJson(context));
             dateLabel = obj.optString("dateLabel", dateLabel);
             openCount = obj.optInt("openCount", 0);
-            nextHint = obj.optString("nextHint", nextHint);
+            overdueCount = obj.optInt("overdueCount", 0);
             JSONArray tasks = obj.optJSONArray("tasks");
             hasTasks = tasks != null && tasks.length() > 0;
         } catch (Exception ignored) {
@@ -53,7 +53,12 @@ public class ReminNoteWidgetProvider extends AppWidgetProvider {
 
         views.setTextViewText(R.id.widget_date, dateLabel);
         views.setTextViewText(R.id.widget_count, openCount + " 项");
-        views.setTextViewText(R.id.widget_next, nextHint);
+        if (overdueCount > 0) {
+            views.setTextViewText(R.id.widget_overdue_badge, "逾期 " + overdueCount);
+            views.setViewVisibility(R.id.widget_overdue_badge, View.VISIBLE);
+        } else {
+            views.setViewVisibility(R.id.widget_overdue_badge, View.GONE);
+        }
         views.setViewVisibility(R.id.widget_empty, hasTasks ? View.GONE : View.VISIBLE);
         views.setViewVisibility(R.id.widget_list, hasTasks ? View.VISIBLE : View.GONE);
 

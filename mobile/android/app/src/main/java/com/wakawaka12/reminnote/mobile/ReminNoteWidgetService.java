@@ -77,16 +77,31 @@ public class ReminNoteWidgetService extends RemoteViewsService {
             rv.setInt(
                     R.id.widget_item_row,
                     "setBackgroundResource",
-                    urgent ? R.drawable.widget_row_urgent_bg : R.drawable.widget_row_bg
+                    isAnime
+                            ? R.drawable.widget_row_anime_bg
+                            : urgent
+                            ? R.drawable.widget_row_urgent_bg
+                            : R.drawable.widget_row_bg
             );
             rv.setTextColor(
                     R.id.widget_item_time,
-                    ContextCompat.getColor(ctx, urgent ? R.color.widget_urgent : R.color.widget_text_secondary)
+                    ContextCompat.getColor(
+                            ctx,
+                            isAnime
+                                    ? R.color.widget_anime
+                                    : urgent
+                                    ? R.color.widget_urgent
+                                    : R.color.widget_text_secondary
+                    )
             );
-            rv.setViewVisibility(R.id.widget_item_check, isAnime ? android.view.View.GONE : android.view.View.VISIBLE);
+            rv.setViewVisibility(R.id.widget_item_check, android.view.View.VISIBLE);
             rv.setImageViewResource(
                     R.id.widget_item_check,
-                    urgent ? R.drawable.widget_check_ring_urgent : R.drawable.widget_check_ring
+                    isAnime
+                            ? R.drawable.ic_widget_anime
+                            : urgent
+                            ? R.drawable.widget_check_ring_urgent
+                            : R.drawable.widget_check_ring
             );
 
             if (!isAnime) {
@@ -103,6 +118,9 @@ public class ReminNoteWidgetService extends RemoteViewsService {
                 Intent openAnimeFillIn = new Intent();
                 openAnimeFillIn.putExtra(ReminNoteActionReceiver.EXTRA_OPEN_TAB, "anime");
                 rv.setOnClickFillInIntent(R.id.widget_item_row, openAnimeFillIn);
+                rv.setOnClickFillInIntent(R.id.widget_item_check, openAnimeFillIn);
+                rv.setOnClickFillInIntent(R.id.widget_item_title, openAnimeFillIn);
+                rv.setOnClickFillInIntent(R.id.widget_item_time, openAnimeFillIn);
             }
             return rv;
         }

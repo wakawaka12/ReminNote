@@ -3,25 +3,28 @@
     android:id="@+id/widget_item_row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="34dp"
     android:background="@drawable/widget_row_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="8dp"
-    android:paddingVertical="4dp">
+    android:paddingStart="4dp"
+    android:paddingEnd="9dp"
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
     <ImageView
         android:id="@+id/widget_item_check"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
         android:contentDescription="完成任务"
-        android:padding="13dp"
+        android:padding="7dp"
         android:src="@drawable/widget_check_ring" />
 
     <TextView
         android:id="@+id/widget_item_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="4dp"
+        android:layout_marginStart="2dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"

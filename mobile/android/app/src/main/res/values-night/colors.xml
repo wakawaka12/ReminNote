@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_surface">#EB18181D</color>
-    <color name="widget_stroke">#24FFFFFF</color>
-    <color name="widget_divider">#1AFFFFFF</color>
-    <color name="widget_row_bg">#CC25252D</color>
-    <color name="widget_row_urgent_bg">#26F87171</color>
-    <color name="widget_row_urgent_stroke">#55F87171</color>
+    <!-- 深色烟熏黑曜玻璃 -->
+    <color name="widget_glass_top">#B822222A</color>
+    <color name="widget_glass_bottom">#A614141A</color>
+    <color name="widget_stroke">#38FFFFFF</color>
+    <color name="widget_divider">#1CFFFFFF</color>
+    <color name="widget_row_bg">#1FFFFFFF</color>
+    <color name="widget_row_stroke">#18FFFFFF</color>
+    <color name="widget_row_urgent_bg">#2EE03E3E</color>
+    <color name="widget_row_urgent_stroke">#5CE03E3E</color>
+    <color name="widget_row_anime_bg">#293B82F6</color>
+    <color name="widget_row_anime_stroke">#5260A5FA</color>
     <color name="widget_text_primary">#F4F4F5</color>
-    <color name="widget_text_secondary">#A1A1AA</color>
+    <color name="widget_text_secondary">#C4C4CC</color>
     <color name="widget_text_muted">#A1A1AA</color>
     <color name="widget_accent">#F59E0B</color>
     <color name="widget_accent_soft">#2BF59E0B</color>
+    <color name="widget_on_accent">#18181B</color>
+    <color name="widget_anime">#60A5FA</color>
     <color name="widget_urgent">#F87171</color>
-    <color name="widget_time_pill_bg">#1EFFFFFF</color>
+    <color name="widget_time_pill_bg">#1FFFFFFF</color>
 </resources>

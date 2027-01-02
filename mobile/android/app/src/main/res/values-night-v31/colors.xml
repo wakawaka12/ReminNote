@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 跟随 Android 12+ 系统 Monet 动态主题强调色（深色模式） -->
+    <color name="widget_accent">@android:color/system_accent1_200</color>
+    <color name="widget_accent_soft">@android:color/system_accent1_800</color>
+    <color name="widget_on_accent">@android:color/system_accent1_900</color>
+</resources>

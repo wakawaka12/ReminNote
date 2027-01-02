@@ -28,6 +28,7 @@ export type WidgetSnapshot = {
   workDate: string
   dateLabel: string
   openCount: number
+  overdueCount?: number
   nextHint: string
   tasks: WidgetTaskItem[]
   openTaskIds?: string[]
