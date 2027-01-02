@@ -1435,10 +1435,10 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, -1))}
+                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, -7))}
                     className="ctrl-btn w-6 h-7 flex items-center justify-center"
-                    data-tip="前一天"
-                    aria-label="前一天"
+                    data-tip="上一周"
+                    aria-label="上一周"
                   >
                     <ChevronLeft size={13} strokeWidth={1.75} />
                   </button>
@@ -1645,10 +1645,10 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, 1))}
+                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, 7))}
                     className="ctrl-btn w-6 h-7 flex items-center justify-center"
-                    data-tip="后一天"
-                    aria-label="后一天"
+                    data-tip="下一周"
+                    aria-label="下一周"
                   >
                     <ChevronRight size={13} strokeWidth={1.75} />
                   </button>
@@ -1676,10 +1676,10 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, -7))}
+                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, -1))}
                     className="ctrl-btn w-5 h-7 flex items-center justify-center shrink-0"
-                    data-tip="上一周"
-                    aria-label="上一周"
+                    data-tip="前一天"
+                    aria-label="前一天"
                   >
                     <ChevronLeft size={12} strokeWidth={1.75} />
                   </button>
@@ -1763,10 +1763,10 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, 7))}
+                    onClick={() => setSelectedDate(shiftWorkDate(selectedDate, 1))}
                     className="ctrl-btn w-5 h-7 flex items-center justify-center shrink-0"
-                    data-tip="下一周"
-                    aria-label="下一周"
+                    data-tip="后一天"
+                    aria-label="后一天"
                   >
                     <ChevronRight size={12} strokeWidth={1.75} />
                   </button>

@@ -97,7 +97,7 @@ export class ReminderScheduler {
       poster: anime.posterKey,
       posterUrl: anime.posterUrl,
       title: anime.title,
-      sub: `第 ${anime.currentEp} 集熟肉约已就绪 · 点击在 Kazumi 观看`,
+      sub: `第 ${anime.currentEp} 集熟肉约已就绪`,
       createdAt: nowMs
     }
   }

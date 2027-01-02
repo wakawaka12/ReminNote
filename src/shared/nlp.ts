@@ -119,7 +119,7 @@ function resolveExplicitDate(yearRaw: number | null, month: number, day: number,
   return d.format('YYYY-MM-DD')
 }
 
-function extractFirstUrl(text: string): string | null {
+export function extractFirstUrl(text: string): string | null {
   // 只匹配合法 ASCII URL 字符，避免把紧随其后的中文标点或正文吞进链接
   const match = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/i.exec(text)
   if (!match) return null

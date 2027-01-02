@@ -72,7 +72,9 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
           {speech.kind === 'alert' &&
             speech.alertId &&
             speech.alertKind !== 'quota' &&
-            speech.dismissLabel !== '今日静默' && (
+            speech.dismissLabel !== '今日静默' &&
+            speech.actionLabel !== '查看计划' &&
+            speech.actionLabel !== '打开日程' && (
               <button
                 type="button"
                 onClick={() => void window.reminnote.resolveAlert(speech.alertId!, 'snooze', 15)}

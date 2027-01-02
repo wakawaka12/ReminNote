@@ -177,6 +177,14 @@ export function QuickCaptureSheet({
 
         {mode === 'task' && parsed && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(urgent || parsed.urgent) && (
+              <span
+                className="px-2 py-0.5 rounded-full font-semibold"
+                style={{ background: 'var(--urgent-soft)', color: 'var(--urgent)' }}
+              >
+                紧急
+              </span>
+            )}
             <span
               className="px-2 py-0.5 rounded-full font-semibold tabular"
               style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}

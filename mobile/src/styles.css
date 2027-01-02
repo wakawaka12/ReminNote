@@ -13,10 +13,13 @@
   --on-accent: #ffffff;
   --accent-soft: rgba(180, 83, 9, 0.12);
   --urgent: #dc2626;
+  --on-urgent: #ffffff;
   --urgent-soft: rgba(220, 38, 38, 0.11);
   --anime: #2563eb;
+  --on-anime: #ffffff;
   --anime-soft: rgba(37, 99, 235, 0.11);
   --spark: #7c3aed;
+  --on-spark: #ffffff;
   --spark-soft: rgba(124, 58, 237, 0.11);
   --ok: #059669;
   --ok-soft: rgba(5, 150, 105, 0.12);
@@ -37,10 +40,13 @@
   --on-accent: #18181b;
   --accent-soft: rgba(245, 158, 11, 0.16);
   --urgent: #f87171;
+  --on-urgent: #18181b;
   --urgent-soft: rgba(248, 113, 113, 0.16);
   --anime: #60a5fa;
+  --on-anime: #0f172a;
   --anime-soft: rgba(96, 165, 250, 0.16);
   --spark: #a78bfa;
+  --on-spark: #18181b;
   --spark-soft: rgba(167, 139, 250, 0.16);
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.16);
@@ -86,4 +92,17 @@ body,
 
 .btn-press:active {
   transform: scale(0.97);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

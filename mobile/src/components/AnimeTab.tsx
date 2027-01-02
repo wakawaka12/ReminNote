@@ -94,6 +94,7 @@ export function AnimeTab({
   useBackHandler(Boolean(editingAnime), () => setEditingAnime(null), 75)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [searchKey, setSearchKey] = useState('')
+  const [discoverMode, setDiscoverMode] = useState<'calendar' | 'search'>('calendar')
   const [discoverList, setDiscoverList] = useState<BangumiCandidate[]>([])
   const [discoverLoading, setDiscoverLoading] = useState(false)
   const [discoverDay, setDiscoverDay] = useState<number | 'all'>(new Date().getDay())
@@ -168,6 +169,7 @@ export function AnimeTab({
 
   const openCalendar = async () => {
     setDiscoverOpen(true)
+    setDiscoverMode('calendar')
     setDiscoverLoading(true)
     try {
       const list = await fetchMobileBangumiCalendar()
@@ -181,6 +183,7 @@ export function AnimeTab({
 
   const runSearch = async () => {
     if (!searchKey.trim()) return
+    setDiscoverMode('search')
     setDiscoverLoading(true)
     try {
       const list = await searchMobileBangumi(searchKey)
@@ -695,7 +698,7 @@ export function AnimeTab({
                 </div>
               ) : visibleDiscover.length === 0 ? (
                 <div className="py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                  {searchKey.trim() ? '未找到匹配番剧' : '该日暂无新番'}
+                  {discoverMode === 'search' ? '未找到匹配番剧' : '该日暂无新番'}
                 </div>
               ) : (
                 visibleDiscover.map((c) => {
@@ -723,7 +726,7 @@ export function AnimeTab({
                         className="h-8 px-3 rounded-lg text-xs font-semibold shrink-0 disabled:opacity-50"
                         style={{
                           background: exists ? 'var(--surface)' : 'var(--anime)',
-                          color: exists ? 'var(--text-muted)' : '#fff'
+                          color: exists ? 'var(--text-muted)' : 'var(--on-anime)'
                         }}
                       >
                         {exists ? '已订阅' : '订阅'}

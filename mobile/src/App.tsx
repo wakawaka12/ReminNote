@@ -6,7 +6,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { Calendar, Plus, Settings, Sparkles, Tv, X } from 'lucide-react'
 import { shouldAutoMoveAiringToBacklog } from '@shared/anime'
 import { getWorkDate, parseDayBoundaryHour } from '@shared/date'
-import { parseCaptureInput } from '@shared/nlp'
+import { extractFirstUrl, parseCaptureInput } from '@shared/nlp'
 import type {
   AllDayReminderInterval,
   AnimeCollectionStatus,
@@ -409,10 +409,10 @@ export function App() {
       setTab('schedule')
       showToast('已添加计划')
     } else {
-      const urlMatch = /https?:\/\/[^\s，。！？、；：（）【】《》"']+/.exec(payload.rawText)
+      const url = extractFirstUrl(payload.rawText)
       await createNote({
         content: payload.rawText,
-        url: urlMatch ? urlMatch[0] : null,
+        url,
         imagePath: payload.imagePath
       })
       setTab('sparks')
@@ -601,10 +601,11 @@ export function App() {
               showToast('已恢复')
             }}
             onDismissNote={async (id) => {
+              const prev = notes.find((n) => n.id === id)
               await updateNoteStatus(id, 'dismissed')
               await reloadAll()
               scheduleSync()
-              showToast('已忽略')
+              showToast(prev?.status === 'archived' ? '已删除' : '已忽略')
             }}
             onOpenUrl={handleOpenUrl}
             onPreviewImage={(url) => setPreviewImg(url)}

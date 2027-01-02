@@ -238,11 +238,13 @@ public final class ReminNoteStore {
         return prefs(ctx).getString(KEY_WIDGET, "{}");
     }
 
-    public static void saveSyncConfigJson(Context ctx, String json) {
+    public static boolean saveSyncConfigJson(Context ctx, String json) {
         String enc = encrypt(json == null ? "{}" : json);
         if (!enc.isEmpty()) {
             prefs(ctx).edit().putString(KEY_SYNC, enc).apply();
+            return true;
         }
+        return false;
     }
 
     public static JSONObject getSyncConfig(Context ctx) {

@@ -144,6 +144,15 @@ export function SettingsTab({
       onToast('配对码无效')
       return
     }
+    const targetUrl = parsed.mode === 'webdav' ? parsed.webdavUrl : parsed.serverUrl
+    if (
+      isAndroidNative() &&
+      /^http:\/\/\d{1,3}(?:\.\d{1,3}){3}(?::|\/|$)/i.test(targetUrl) &&
+      !/^http:\/\/127\.0\.0\.1(?::|\/|$)/i.test(targetUrl)
+    ) {
+      onToast('安卓端不支持局域网 IP 明文 HTTP，请改用 HTTPS 或 .local')
+      return
+    }
     if (parsed.mode === 'webdav') {
       setDavUrlDraft(parsed.webdavUrl)
       setDavUserDraft(parsed.webdavUsername)
@@ -481,7 +490,7 @@ export function SettingsTab({
                     className="px-2.5 py-1 rounded-lg font-semibold tabular"
                     style={{
                       background: dayBoundary === h ? 'var(--accent)' : 'var(--surface-subtle)',
-                      color: dayBoundary === h ? '#fff' : 'var(--text-sub)'
+                      color: dayBoundary === h ? 'var(--on-accent)' : 'var(--text-sub)'
                     }}
                   >
                     {String(h).padStart(2, '0')}:00
@@ -508,7 +517,7 @@ export function SettingsTab({
                     className="px-2.5 py-1 rounded-lg font-semibold tabular"
                     style={{
                       background: allDayInterval === h ? 'var(--accent)' : 'var(--surface-subtle)',
-                      color: allDayInterval === h ? '#fff' : 'var(--text-sub)'
+                      color: allDayInterval === h ? 'var(--on-accent)' : 'var(--text-sub)'
                     }}
                   >
                     {label}
@@ -824,8 +833,9 @@ export function SettingsTab({
         </div>
       </div>
 
-      <div className="text-center text-[11px] tabular pt-1" style={{ color: 'var(--text-muted)' }}>
-        ReminNote v2.5.0
+      <div className="text-center text-[11px] tabular pt-1 space-y-0.5" style={{ color: 'var(--text-muted)' }}>
+        <div>ReminNote v2.5.0</div>
+        <div>代码 GPL-3.0-or-later · 内置立绘 CC BY-NC-SA 4.0</div>
       </div>
     </div>
   )

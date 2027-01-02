@@ -785,7 +785,7 @@ function showActiveWidget(): void {
   } else {
     hidePetPopupsImmediate()
     if (!windows.pet.isDestroyed()) windows.pet.hide()
-    if (!state.sideOpen && !windows.bubble.isDestroyed()) {
+    if (!state.sideOpen && !petHiddenByFullscreen && !petHiddenByLock && !windows.bubble.isDestroyed()) {
       positionBubble(windows.bubble, savedBubblePos)
       windows.bubble.setIgnoreMouseEvents(true, { forward: true })
       windows.bubble.showInactive()
@@ -1430,6 +1430,8 @@ function syncFullscreenHideAfterAlertChange(): void {
   hideBubbleCardImmediate()
   if (state.widgetMode === 'pet' && !windows.pet.isDestroyed()) {
     windows.pet.hide()
+  } else if (state.widgetMode === 'bubble' && !windows.bubble.isDestroyed()) {
+    windows.bubble.hide()
   }
   syncPetTimers()
 }
@@ -1482,6 +1484,8 @@ function deliverAlert(item: AlertItem): void {
     state.petPose = 'alert'
     const skin = getCurrentPetSkin()
     const bucket: PetDialogueBucket = item.kind === 'anime' ? 'alertAnime' : 'alertTask'
+    const picked = skin ? pickDialogueLine(skin.dialogue, bucket) : null
+    const alertLabel = item.kind === 'anime' ? `《${item.title}》` : item.title
     const line =
       item.kind === 'quota'
         ? isUrgent
@@ -1489,8 +1493,11 @@ function deliverAlert(item: AlertItem): void {
           : `${item.title}（${item.sub}）`
         : isUrgent
           ? `【紧急】${item.title}`
-          : (skin ? pickDialogueLine(skin.dialogue, bucket) : null) ??
-            (item.kind === 'anime' ? `新番更新：《${item.title}》` : `计划到点：${item.title}`)
+          : picked
+            ? `${picked} · ${alertLabel}`
+            : item.kind === 'anime'
+              ? `新番更新：${alertLabel}`
+              : `计划到点：${alertLabel}`
     showPetSpeech(line, {
       kind: 'alert',
       alertId: item.id,
@@ -2750,6 +2757,8 @@ function registerIpc(): void {
       const [item] = state.alerts.splice(idx, 1)
       if (state.petSpeech?.kind === 'alert' && state.petSpeech.alertId === item.id) {
         hidePetSpeechImmediate()
+        state.petPose = computeRestingPetPose()
+        syncPetTimers()
       }
 
       if (action === 'dismiss') {
@@ -3075,7 +3084,7 @@ function registerIpc(): void {
       return enrichCandidatesWithSchedule(results, schedMap)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      showToast(`Bangumi 搜索失败：${msg}`)
+      showToast(`Bangumi 搜索失败：${msg}（请检查代理或在设置→Bangumi 配置反代）`)
       return []
     }
   })
@@ -3105,7 +3114,7 @@ function registerIpc(): void {
       return enriched
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      showToast(`拉取本季新番失败：${msg}`)
+      showToast(`拉取本季新番失败：${msg}（请检查代理或在设置→Bangumi 配置反代）`)
       return []
     }
   })
@@ -3469,7 +3478,7 @@ function registerIpc(): void {
         syncedItems: 0,
         percent: lastPercent
       }
-      showToast(`Bangumi 同步失败：${message}`)
+      showToast(`Bangumi 同步失败：${message}（请检查代理或在设置→Bangumi 配置反代）`)
       scheduleClearProgress(4_000)
       return { synced: 0, message }
     }
@@ -4028,6 +4037,7 @@ function registerIpc(): void {
           db?.setSetting('cloudSyncUrl', normalized)
         } else {
           showToast('同步地址无效（公网需使用 https://）')
+          return state.cloudSync
         }
       }
       if (typeof payload.token === 'string') {
@@ -4043,6 +4053,7 @@ function registerIpc(): void {
           db?.setSetting('cloudSyncWebdavUrl', normalizedDav)
         } else {
           showToast('WebDAV 地址无效（公网需使用 https://）')
+          return state.cloudSync
         }
       }
       if (typeof payload.webdavUsername === 'string') {
