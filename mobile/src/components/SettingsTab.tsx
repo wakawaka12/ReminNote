@@ -41,6 +41,8 @@ type Props = {
   lastSyncAt: number | null
   lastSyncError: string | null
   themePref: 'system' | 'light' | 'dark'
+  initialSubPage?: SettingsSubPage
+  onConsumeInitialSubPage?: () => void
   onUpdateSetting: (key: string, value: string) => Promise<void>
   onApplyPairing: (payload: SyncPairingPayload) => Promise<void>
   onSyncNow: () => Promise<void>
@@ -54,6 +56,8 @@ export function SettingsTab({
   lastSyncAt,
   lastSyncError,
   themePref,
+  initialSubPage,
+  onConsumeInitialSubPage,
   onUpdateSetting,
   onApplyPairing,
   onSyncNow,
@@ -61,6 +65,12 @@ export function SettingsTab({
   onToast
 }: Props) {
   const [subPage, setSubPage] = useState<SettingsSubPage>(null)
+  useEffect(() => {
+    if (initialSubPage) {
+      setSubPage(initialSubPage)
+      onConsumeInitialSubPage?.()
+    }
+  }, [initialSubPage, onConsumeInitialSubPage])
   useBackHandler(subPage !== null, () => setSubPage(null), 50)
   const [pairInput, setPairInput] = useState('')
   const [urlDraft, setUrlDraft] = useState(settings['cloudSyncUrl'] || '')

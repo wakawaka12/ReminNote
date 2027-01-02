@@ -586,6 +586,29 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
   const [bgmUserInput, setBgmUserInput] = useState(state.bangumiUsername)
   const [bgmTokenInput, setBgmTokenInput] = useState('')
   const [bgmSyncing, setBgmSyncing] = useState(false)
+  const [desktopProxyExpanded, setDesktopProxyExpanded] = useState(false)
+  const [proxyApiDraft, setProxyApiDraft] = useState('')
+  const [proxyWebDraft, setProxyWebDraft] = useState('')
+  const [proxyImgDraft, setProxyImgDraft] = useState('')
+  const [proxyMapDraft, setProxyMapDraft] = useState('')
+  const [hasDesktopProxy, setHasDesktopProxy] = useState(false)
+
+  useEffect(() => {
+    void window.reminnote.getEndpointsConfig().then((cfg) => {
+      setProxyApiDraft(cfg.bangumiApiProxyBase || '')
+      setProxyWebDraft(cfg.bangumiWebProxyBase || '')
+      setProxyImgDraft(cfg.bangumiImgProxyPrefix || '')
+      setProxyMapDraft(cfg.bangumiScheduleMapUrl || '')
+      setHasDesktopProxy(
+        Boolean(
+          cfg.bangumiApiProxyBase ||
+            cfg.bangumiWebProxyBase ||
+            cfg.bangumiImgProxyPrefix ||
+            cfg.bangumiScheduleMapUrl
+        )
+      )
+    })
+  }, [])
   const [showBridgeToken, setShowBridgeToken] = useState(false)
   const [bridgePortDraft, setBridgePortDraft] = useState(String(state.localBridge.port))
   const [bridgeCopied, setBridgeCopied] = useState(false)
@@ -4140,6 +4163,134 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                           </button>
                         )}
                       </div>
+                    </div>
+
+                    <div className="glass-card bar-left bar-task p-4 pl-5 space-y-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setDesktopProxyExpanded((v) => !v)}
+                        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                      >
+                        <span className="text-[13px] font-semibold">自定义反代</span>
+                        <span className="flex items-center gap-1.5">
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                            style={{
+                              background: hasDesktopProxy ? 'var(--accent-anime-soft)' : 'var(--ctrl-bg)',
+                              color: hasDesktopProxy ? 'var(--accent-anime-text)' : 'var(--text-muted)'
+                            }}
+                          >
+                            {hasDesktopProxy ? '已配置' : '默认直连'}
+                          </span>
+                          {desktopProxyExpanded ? (
+                            <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
+                          ) : (
+                            <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                          )}
+                        </span>
+                      </button>
+
+                      {desktopProxyExpanded && (
+                        <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--card-border)' }}>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            <input
+                              type="url"
+                              value={proxyApiDraft}
+                              onChange={(e) => setProxyApiDraft(e.target.value)}
+                              placeholder="API 反代 https://.../bgm-api"
+                              className="px-2.5 py-1.5 rounded-[8px] border outline-none"
+                              style={{
+                                background: 'var(--ctrl-bg)',
+                                borderColor: 'var(--card-border)',
+                                color: 'var(--text-main)'
+                              }}
+                            />
+                            <input
+                              type="url"
+                              value={proxyWebDraft}
+                              onChange={(e) => setProxyWebDraft(e.target.value)}
+                              placeholder="网页反代 https://.../bgm"
+                              className="px-2.5 py-1.5 rounded-[8px] border outline-none"
+                              style={{
+                                background: 'var(--ctrl-bg)',
+                                borderColor: 'var(--card-border)',
+                                color: 'var(--text-main)'
+                              }}
+                            />
+                            <input
+                              type="url"
+                              value={proxyImgDraft}
+                              onChange={(e) => setProxyImgDraft(e.target.value)}
+                              placeholder="封面反代 https://.../bgm-img"
+                              className="px-2.5 py-1.5 rounded-[8px] border outline-none"
+                              style={{
+                                background: 'var(--ctrl-bg)',
+                                borderColor: 'var(--card-border)',
+                                color: 'var(--text-main)'
+                              }}
+                            />
+                            <input
+                              type="url"
+                              value={proxyMapDraft}
+                              onChange={(e) => setProxyMapDraft(e.target.value)}
+                              placeholder="放送表反代 https://.../schedule-map"
+                              className="px-2.5 py-1.5 rounded-[8px] border outline-none"
+                              style={{
+                                background: 'var(--ctrl-bg)',
+                                borderColor: 'var(--card-border)',
+                                color: 'var(--text-main)'
+                              }}
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void window.reminnote.saveEndpointsConfig({}).then(() => {
+                                  setProxyApiDraft('')
+                                  setProxyWebDraft('')
+                                  setProxyImgDraft('')
+                                  setProxyMapDraft('')
+                                  setHasDesktopProxy(false)
+                                })
+                              }}
+                              className="ctrl-btn px-3 py-1.5 font-semibold"
+                            >
+                              恢复默认
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void window.reminnote
+                                  .saveEndpointsConfig({
+                                    bangumiApiProxyBase: proxyApiDraft,
+                                    bangumiWebProxyBase: proxyWebDraft,
+                                    bangumiImgProxyPrefix: proxyImgDraft,
+                                    bangumiScheduleMapUrl: proxyMapDraft
+                                  })
+                                  .then((saved) => {
+                                    setProxyApiDraft(saved.bangumiApiProxyBase || '')
+                                    setProxyWebDraft(saved.bangumiWebProxyBase || '')
+                                    setProxyImgDraft(saved.bangumiImgProxyPrefix || '')
+                                    setProxyMapDraft(saved.bangumiScheduleMapUrl || '')
+                                    setHasDesktopProxy(
+                                      Boolean(
+                                        saved.bangumiApiProxyBase ||
+                                          saved.bangumiWebProxyBase ||
+                                          saved.bangumiImgProxyPrefix ||
+                                          saved.bangumiScheduleMapUrl
+                                      )
+                                    )
+                                  })
+                              }}
+                              className="px-3 py-1.5 rounded-[8px] font-semibold text-white cursor-pointer"
+                              style={{ background: 'var(--accent-anime)' }}
+                            >
+                              保存
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

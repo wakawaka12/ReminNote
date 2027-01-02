@@ -16,6 +16,7 @@ import org.json.JSONObject;
 
 public final class ReminNoteAlarmScheduler {
     public static final String CHANNEL_URGENT = "reminnote_urgent";
+    public static final String CHANNEL_ANIME = "reminnote_anime";
     public static final String CHANNEL_TIMED = "reminnote_timed";
     public static final String CHANNEL_ALLDAY = "reminnote_allday";
 
@@ -54,6 +55,17 @@ public final class ReminNoteAlarmScheduler {
                     .build();
             urgent.setSound(alarmSound, attrs);
             nm.createNotificationChannel(urgent);
+        }
+
+        if (nm.getNotificationChannel(CHANNEL_ANIME) == null) {
+            NotificationChannel anime = new NotificationChannel(
+                    CHANNEL_ANIME,
+                    "追番更新",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            anime.setDescription("连载新番熟肉就绪防剧透提醒");
+            anime.enableVibration(true);
+            nm.createNotificationChannel(anime);
         }
 
         if (nm.getNotificationChannel(CHANNEL_TIMED) == null) {

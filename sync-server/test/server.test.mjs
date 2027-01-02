@@ -157,7 +157,16 @@ test('sync-server end-to-end: auth, sync LWW, tombstone, quick-action, attachmen
   assert.equal(qaRes.status, 200)
   assert.equal((await qaRes.json()).ok, true)
 
-  // PC 再次增量拉取，应拿到已完成的 t-1 和自动生成的 2027-01-04 重复任务
+  // 模拟 Android 通知栏静默「今日静默」直推
+  const muteRes = await fetch(`${base}/api/quick-action`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'mute_allday', workDate: '2027-01-03' })
+  })
+  assert.equal(muteRes.status, 200)
+  assert.equal((await muteRes.json()).ok, true)
+
+  // PC 再次增量拉取，应拿到已完成的 t-1、自动生成的 2027-01-04 重复任务，以及同步回来的 allDayMutedWorkDate
   const pullRes = await fetch(`${base}/api/sync`, {
     method: 'POST',
     headers,
@@ -170,6 +179,11 @@ test('sync-server end-to-end: auth, sync LWW, tombstone, quick-action, attachmen
   const pullData = await pullRes.json()
   assert.ok(pullData.changes.tasks.some((t) => t.id === 't-1' && t.status === 'done'))
   assert.ok(pullData.changes.tasks.some((t) => t.workDate === '2027-01-04' && t.status === 'open'))
+  assert.ok(
+    pullData.changes.settings.some(
+      (s) => s.key === 'allDayMutedWorkDate' && s.value === '2027-01-03'
+    )
+  )
 
   // 删除墓碑防复活
   const delTime = Date.now() + 5000

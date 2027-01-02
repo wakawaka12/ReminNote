@@ -72,6 +72,8 @@ const api: ReminNoteApi = {
   pickKazumiPath: () => ipcRenderer.invoke('kazumi:pick'),
   detectKazumiPath: () => ipcRenderer.invoke('kazumi:detect'),
   clearKazumiPath: () => ipcRenderer.invoke('kazumi:clear'),
+  getEndpointsConfig: () => ipcRenderer.invoke('endpoints:get'),
+  saveEndpointsConfig: (payload) => ipcRenderer.invoke('endpoints:save', payload),
   runBackupNow: () => ipcRenderer.invoke('backup:run'),
   openKazumi: (title?: string, bgmSubjectId?: number | null) =>
     ipcRenderer.invoke('kazumi:open', title, bgmSubjectId),

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = resolve(__dirname, '..')
 const PETS_DIR = join(ROOT_DIR, 'resources', 'pets')
-const DEFAULT_SRC_DIR = resolve(ROOT_DIR, '..', '桌宠', 'dafeiyu', 'Assets', 'Sprite')
+const DEFAULT_SRC_DIR = process.env['PET_SRC_DIR'] || ''
 const TARGET_SIZE = 256
 const MAX_SKIN_BYTES = 3 * 1024 * 1024 // 单款内置皮肤硬上限 3 MB
 

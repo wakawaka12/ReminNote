@@ -142,6 +142,32 @@ export function computeSubReadySlot(
 }
 
 /**
+ * 计算该番剧下一次熟肉就绪时间戳（毫秒，严格晚于 now + 3s）。
+ * 仅适用于 collectionStatus='watching' && mode='airing' 的追更番剧。
+ */
+export function getNextSubReadyTimestamp(anime: AnimeItem, now: Date): number | null {
+  if (anime.collectionStatus !== 'watching' || anime.mode !== 'airing') return null
+  const slot = computeSubReadySlot(anime.weekday, anime.airTime, anime.subOffsetMin)
+  const tm = /^(\d{2}):(\d{2})$/.exec(slot.readyTime)
+  if (!tm) return null
+
+  const hour = Number(tm[1])
+  const minute = Number(tm[2])
+  const curDay = now.getDay()
+  const diffDays = (slot.readyWeekday - curDay + 7) % 7
+  let candidate = dayjs(now)
+    .add(diffDays, 'day')
+    .hour(hour)
+    .minute(minute)
+    .second(0)
+    .millisecond(0)
+  if (candidate.valueOf() <= now.getTime() + 3_000) {
+    candidate = candidate.add(7, 'day')
+  }
+  return candidate.valueOf()
+}
+
+/**
  * 计算该番剧在最近一次已经到达（或本周）的熟肉就绪时间戳（毫秒）。
  * 若本周就绪时间尚未到达，则回退 7 天检查上一周（仅在 48 小时窗口内有效触发）。
  */

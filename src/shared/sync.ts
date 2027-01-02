@@ -19,6 +19,7 @@ export const SYNC_ALLOWED_SETTING_KEYS = [
   'quietEnd',
   'allDayReminderIntervalHours',
   'allDayEvePreviewEnabled',
+  'allDayMutedWorkDate',
   'bangumiUsername',
   'bangumiToken',
   'bangumiSyncTypes'

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -94,7 +94,13 @@ import {
 import { ReminNoteCloudSync } from './cloudSync'
 import { ReminNoteDb, type UpsertAnimeInput } from './db'
 import { ReminNoteLocalBridge, type LocalBridgeBinary } from './localBridge'
-import { configurePublicEndpoints, type PublicEndpointsConfig } from '../shared/endpoints'
+import {
+  configurePublicEndpoints,
+  getPublicEndpoints,
+  normalizeHttpBaseUrl,
+  resetPublicEndpoints,
+  type PublicEndpointsConfig
+} from '../shared/endpoints'
 import {
   encodeSyncPairingCode,
   encodeWebDavPairingCode,
@@ -1529,6 +1535,8 @@ function muteAllDayAlertToday(item: AlertItem): void {
     showToast('该紧急全天计划今日已静默')
   } else {
     db.snoozeReminder('allday', `digest::${targetWorkDate}`, untilMs)
+    db.setSetting('allDayMutedWorkDate', targetWorkDate)
+    scheduleCloudSync()
     showToast('今日全天计划提醒已静默，明天换日后再兜底')
   }
 }
@@ -3485,6 +3493,36 @@ function registerIpc(): void {
     db?.setSetting('kazumiPath', '')
     showToast('已清空外部播放器')
     broadcast()
+  })
+
+  ipcMain.handle('endpoints:get', () => ({ ...getPublicEndpoints() }))
+
+  ipcMain.handle('endpoints:save', (_e, payload: Partial<PublicEndpointsConfig>) => {
+    if (!dataPaths) return getPublicEndpoints()
+    const clean: PublicEndpointsConfig = {
+      bangumiApiProxyBase: normalizeHttpBaseUrl(payload.bangumiApiProxyBase),
+      bangumiWebProxyBase: normalizeHttpBaseUrl(payload.bangumiWebProxyBase),
+      bangumiImgProxyPrefix: normalizeHttpBaseUrl(payload.bangumiImgProxyPrefix),
+      bangumiScheduleMapUrl: normalizeHttpBaseUrl(payload.bangumiScheduleMapUrl)
+    }
+    const endpointsPath = join(dataPaths.rootDir, 'endpoints.json')
+    const hasAny = Boolean(
+      clean.bangumiApiProxyBase ||
+        clean.bangumiWebProxyBase ||
+        clean.bangumiImgProxyPrefix ||
+        clean.bangumiScheduleMapUrl
+    )
+    if (hasAny) {
+      writeFileSync(endpointsPath, JSON.stringify(clean, null, 2), 'utf8')
+      configurePublicEndpoints(clean)
+      showToast('已保存自定义反代')
+    } else {
+      if (existsSync(endpointsPath)) unlinkSync(endpointsPath)
+      resetPublicEndpoints()
+      showToast('已恢复官方直连')
+    }
+    broadcast()
+    return { ...getPublicEndpoints() }
   })
 
   ipcMain.handle('kazumi:open', (_e, title?: string, bgmSubjectId?: number | null) =>

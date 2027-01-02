@@ -666,6 +666,16 @@ export class SyncStore {
             server_seq = excluded.server_seq
         `)
         .run(workDate, mutedUntil, nowMs, seq)
+      this.db
+        .prepare(`
+          INSERT INTO settings (key, value, updated_at, server_seq)
+          VALUES ('allDayMutedWorkDate', ?, ?, ?)
+          ON CONFLICT(key) DO UPDATE SET
+            value = excluded.value,
+            updated_at = excluded.updated_at,
+            server_seq = excluded.server_seq
+        `)
+        .run(workDate, nowMs, seq)
       return { ok: true, cursor: this.getCurrentSeq(), mutedUntil }
     }
 

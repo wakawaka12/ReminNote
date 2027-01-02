@@ -3,6 +3,7 @@ import { formatTaskTimeLabel, getWorkDate, shiftWorkDate } from '../shared/date'
 import {
   evaluateAllDayReminders,
   evaluateDueTasks,
+  getNextWorkDayStartTimestamp,
   isWithinQuietHours
 } from '../shared/scheduler'
 import type { AlertItem, AllDayReminderInterval, AnimeItem, TaskItem } from '../shared/types'
@@ -173,6 +174,21 @@ export class ReminderScheduler {
 
     // 全天计划兜底提醒（紧急全天独立穿透、普通全天+昨日未完合并、提前1天晚间轻预告）
     const allDayStates = db.listReminderStates('allday')
+    const syncedMutedDate = db.getSettings()['allDayMutedWorkDate']
+    if (syncedMutedDate === workDate) {
+      const digestKey = `digest::${workDate}`
+      const mutedUntil = getNextWorkDayStartTimestamp(workDate, cfg.dayBoundaryHour)
+      const prev = allDayStates.get(digestKey)
+      if (!prev || (prev.snoozedUntil ?? 0) < mutedUntil) {
+        allDayStates.set(digestKey, {
+          entityType: 'allday',
+          entityId: digestKey,
+          snoozedUntil: mutedUntil,
+          lastFiredAt: prev?.lastFiredAt ?? null,
+          fireCount: prev?.fireCount ?? 0
+        })
+      }
+    }
     const tomorrowWorkDate = shiftWorkDate(workDate, 1)
     const allDayEmissions = evaluateAllDayReminders({
       todayWorkDate: workDate,

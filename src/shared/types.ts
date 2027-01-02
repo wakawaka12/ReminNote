@@ -510,6 +510,23 @@ export interface ReminNoteApi {
   pickKazumiPath: () => Promise<string | null>
   detectKazumiPath: () => Promise<string>
   clearKazumiPath: () => Promise<void>
+  getEndpointsConfig: () => Promise<{
+    bangumiApiProxyBase: string | null
+    bangumiWebProxyBase: string | null
+    bangumiImgProxyPrefix: string | null
+    bangumiScheduleMapUrl: string | null
+  }>
+  saveEndpointsConfig: (payload: {
+    bangumiApiProxyBase?: string | null
+    bangumiWebProxyBase?: string | null
+    bangumiImgProxyPrefix?: string | null
+    bangumiScheduleMapUrl?: string | null
+  }) => Promise<{
+    bangumiApiProxyBase: string | null
+    bangumiWebProxyBase: string | null
+    bangumiImgProxyPrefix: string | null
+    bangumiScheduleMapUrl: string | null
+  }>
   runBackupNow: () => Promise<BackupInfo>
   openKazumi: (title?: string, bgmSubjectId?: number | null) => Promise<void>
   openFolder: (kind: 'data' | 'notes' | 'attachments' | 'backups' | 'pets') => Promise<void>

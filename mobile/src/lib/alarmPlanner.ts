@@ -1,7 +1,8 @@
 import dayjs from 'dayjs'
+import { computeSubReadySlot, getNextSubReadyTimestamp } from '@shared/anime'
 import { formatWorkDateLabel, getWorkDate, shiftWorkDate } from '@shared/date'
 import { getTaskTriggerTimestamp, isWithinQuietHours } from '@shared/scheduler'
-import type { AllDayReminderInterval, TaskItem } from '@shared/types'
+import type { AllDayReminderInterval, AnimeItem, TaskItem } from '@shared/types'
 import type { NativeAlarmPayload, WidgetSnapshot } from './nativeBridge'
 
 function stableHashId(key: string): number {
@@ -13,8 +14,29 @@ function stableHashId(key: string): number {
   return Math.abs(hash) % 2_000_000_000 + 100
 }
 
+function deferPastQuietHours(
+  triggerMs: number,
+  quietEnabled: boolean,
+  quietStart: string,
+  quietEnd: string
+): number {
+  if (!isWithinQuietHours(new Date(triggerMs), quietEnabled, quietStart, quietEnd)) {
+    return triggerMs
+  }
+  const m = /^(\d{2}):(\d{2})$/.exec(quietEnd.trim())
+  if (!m) return triggerMs
+  const endHour = Number(m[1])
+  const endMin = Number(m[2])
+  let endAt = dayjs(triggerMs).hour(endHour).minute(endMin).second(0).millisecond(0)
+  if (endAt.valueOf() <= triggerMs) {
+    endAt = endAt.add(1, 'day')
+  }
+  return endAt.valueOf()
+}
+
 export type AlarmPlanInput = {
   tasks: TaskItem[]
+  anime?: AnimeItem[]
   now: Date
   dayBoundaryHour: number
   quietEnabled: boolean
@@ -26,11 +48,12 @@ export type AlarmPlanInput = {
 }
 
 /**
- * 复用 desktop 同一套熬夜换日与免打扰规则，为 Android AlarmManager 生成未来 48 小时精确闹钟排期。
+ * 复用 desktop 同一套熟肉延迟、熬夜换日与免打扰规则，为 Android AlarmManager 生成未来 7 天精确闹钟排期。
  */
 export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[] {
   const {
     tasks,
+    anime = [],
     now,
     dayBoundaryHour,
     quietEnabled,
@@ -41,12 +64,34 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
     mutedWorkDate
   } = input
   const nowMs = now.getTime()
-  const horizonMs = nowMs + 48 * 3_600_000
+  const horizonMs = nowMs + 7 * 24 * 3_600_000
   const todayWorkDate = getWorkDate(now, dayBoundaryHour)
   const tomorrowWorkDate = shiftWorkDate(todayWorkDate, 1)
   const alarms: NativeAlarmPayload[] = []
 
-  // 1. 未来 48 小时所有未完成的定时任务
+  // 0. 追番熟肉就绪提醒（核心能力：免打扰时段内自动顺延至结束时刻，不漏也不吵）
+  for (const item of anime) {
+    const rawTrigger = getNextSubReadyTimestamp(item, now)
+    if (rawTrigger === null) continue
+    const triggerMs = deferPastQuietHours(rawTrigger, quietEnabled, quietStart, quietEnd)
+    if (triggerMs <= nowMs + 3_000 || triggerMs > horizonMs) continue
+    const slot = computeSubReadySlot(item.weekday, item.airTime, item.subOffsetMin)
+    alarms.push({
+      id: stableHashId(`anime:${item.id}:${triggerMs}`),
+      triggerAt: triggerMs,
+      title: `新番更新：《${item.title}》`,
+      body: `${slot.displayHint} · 赶在被剧透前去看`,
+      channel: 'anime',
+      urgent: false,
+      taskId: null,
+      allDayWorkDate: null,
+      canComplete: false,
+      canSnooze: true,
+      canMuteToday: false
+    })
+  }
+
+  // 1. 未来 7 天所有未完成的定时任务
   for (const task of tasks) {
     if (task.status !== 'open' || task.kind === 'anytime' || !task.startTime) continue
     const triggerMs = getTaskTriggerTimestamp(task, dayBoundaryHour)
@@ -191,7 +236,7 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
     }
   }
 
-  return alarms.sort((a, b) => a.triggerAt - b.triggerAt).slice(0, 40)
+  return alarms.sort((a, b) => a.triggerAt - b.triggerAt).slice(0, 64)
 }
 
 /**

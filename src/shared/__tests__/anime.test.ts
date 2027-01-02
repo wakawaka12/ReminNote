@@ -4,6 +4,7 @@ import {
   computeSubReadySlot,
   evaluateDueAnime,
   getAnimeReadyWorkWeekday,
+  getNextSubReadyTimestamp,
   inferAnimeMode,
   normalizePosterUrl,
   selectActiveBacklogAnime,
@@ -84,6 +85,21 @@ describe('anime sub-offset & alert evaluation', () => {
 
     const due = evaluateDueAnime([dueAnime, caughtUp, fired, snoozed, notReady], states, now)
     expect(due.map((a) => a.id)).toEqual(['due', 'snoozed'])
+  })
+
+  it('getNextSubReadyTimestamp 返回下一次连载熟肉就绪时间，老番/已看完收藏返回 null', () => {
+    const fri = new Date('2026-12-25T00:30:00') // 周五 00:30
+    const upcoming = makeAnime({ weekday: 4, airTime: '24:00', subOffsetMin: 60 }) // 周五 01:00
+    const nextMs = getNextSubReadyTimestamp(upcoming, fri)
+    expect(nextMs).toBe(new Date('2026-12-25T01:00:00').getTime())
+
+    const passed = new Date('2026-12-25T02:00:00')
+    expect(getNextSubReadyTimestamp(upcoming, passed)).toBe(
+      new Date('2027-01-01T01:00:00').getTime()
+    )
+
+    expect(getNextSubReadyTimestamp(makeAnime({ mode: 'backlog' }), fri)).toBeNull()
+    expect(getNextSubReadyTimestamp(makeAnime({ collectionStatus: 'completed' }), fri)).toBeNull()
   })
 
   it('inferAnimeMode 正确区分连载新番与老番补番，且 backlog 不触发自动提醒', () => {

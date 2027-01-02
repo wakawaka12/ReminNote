@@ -64,6 +64,8 @@ public class ReminNoteAlarmReceiver extends BroadcastReceiver {
 
         String channelId = "urgent".equals(channelKey)
                 ? ReminNoteAlarmScheduler.CHANNEL_URGENT
+                : "anime".equals(channelKey)
+                ? ReminNoteAlarmScheduler.CHANNEL_ANIME
                 : "allday".equals(channelKey)
                 ? ReminNoteAlarmScheduler.CHANNEL_ALLDAY
                 : ReminNoteAlarmScheduler.CHANNEL_TIMED;

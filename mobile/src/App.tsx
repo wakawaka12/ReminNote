@@ -50,6 +50,7 @@ import {
   consumeOpenCaptureFlag,
   consumePendingShare,
   drainPendingNativeActions,
+  getPermissionHealth,
   isAndroidNative,
   syncNativeState,
   type PendingSharePayload
@@ -61,6 +62,11 @@ type ThemePref = 'system' | 'light' | 'dark'
 
 export function App() {
   const [tab, setTab] = useState<TabId>('schedule')
+  const [settingsInitialSubPage, setSettingsInitialSubPage] = useState<
+    null | 'sync' | 'permissions' | 'schedule' | 'bangumi'
+  >(null)
+  const [missingPermCount, setMissingPermCount] = useState(0)
+  const [permBannerDismissed, setPermBannerDismissed] = useState(false)
   const [settings, setSettings] = useState<Record<string, string>>({})
   const [tasks, setTasks] = useState<TaskItem[]>([])
   const [notes, setNotes] = useState<NoteItem[]>([])
@@ -139,11 +145,16 @@ export function App() {
   }, [themePref])
 
   const pushToNative = useCallback(
-    async (curTasks: TaskItem[], curSettings: Record<string, string>) => {
+    async (
+      curTasks: TaskItem[],
+      curAnime: AnimeItem[],
+      curSettings: Record<string, string>
+    ) => {
       const bh = Math.max(0, Math.min(6, Number(curSettings['dayBoundaryHour'] ?? 4) || 4))
       const now = new Date()
       const alarms = buildUpcomingAlarms({
         tasks: curTasks,
+        anime: curAnime,
         now,
         dayBoundaryHour: bh,
         quietEnabled: curSettings['quietEnabled'] === '1',
@@ -187,7 +198,17 @@ export function App() {
     const last = Number(s['cloudSyncLastPushAt'] || 0)
     if (last > 0) setLastSyncAt(last)
     setLastSyncError(s['cloudSyncLastError'] || null)
-    await pushToNative(t, s)
+    await pushToNative(t, a, s)
+    if (isAndroidNative()) {
+      const health = await getPermissionHealth()
+      const needsExact = health.sdkInt >= 31
+      const missing = [
+        !health.notificationsGranted,
+        needsExact && !health.exactAlarmGranted,
+        !health.batteryOptimizationIgnored
+      ].filter(Boolean).length
+      setMissingPermCount(missing)
+    }
   }, [pushToNative])
 
   const triggerSyncNow = useCallback(async () => {
@@ -473,6 +494,33 @@ export function App() {
   return (
     <div className="h-full flex flex-col" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
       <main className="flex-1 overflow-y-auto safe-top">
+        {missingPermCount > 0 && !permBannerDismissed && tab !== 'settings' && (
+          <div className="px-4 pt-2 max-w-lg mx-auto">
+            <div
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold"
+              style={{ background: 'var(--urgent-soft)', color: 'var(--urgent)' }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsInitialSubPage('permissions')
+                  setTab('settings')
+                }}
+                className="flex-1 text-left truncate"
+              >
+                提醒权限待开启（{missingPermCount} 项）· 去设置 ›
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermBannerDismissed(true)}
+                className="shrink-0 p-0.5"
+                aria-label="忽略"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
         {tab === 'schedule' && (
           <ScheduleTab
             todayWorkDate={todayWorkDate}
@@ -575,6 +623,8 @@ export function App() {
             lastSyncAt={lastSyncAt}
             lastSyncError={lastSyncError}
             themePref={themePref}
+            initialSubPage={settingsInitialSubPage}
+            onConsumeInitialSubPage={() => setSettingsInitialSubPage(null)}
             onUpdateSetting={async (k, v) => {
               await setSetting(k, v)
               await reloadAll()

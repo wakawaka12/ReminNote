@@ -6,7 +6,7 @@ export type NativeAlarmPayload = {
   triggerAt: number
   title: string
   body: string
-  channel: 'urgent' | 'timed' | 'allday'
+  channel: 'urgent' | 'timed' | 'allday' | 'anime'
   urgent: boolean
   taskId?: string | null
   allDayWorkDate?: string | null

@@ -52,6 +52,11 @@ import okhttp3.ResponseBody;
 )
 public class ReminNoteNativePlugin extends Plugin {
     private static final String KAZUMI_PKG = "com.predidit.kazumi";
+    private static final OkHttpClient SHARED_HTTP_CLIENT = new OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build();
 
     @PluginMethod
     public void syncNativeState(PluginCall call) {
@@ -385,7 +390,7 @@ public class ReminNoteNativePlugin extends Plugin {
 
         new Thread(() -> {
             try {
-                OkHttpClient client = new OkHttpClient.Builder()
+                OkHttpClient client = SHARED_HTTP_CLIENT.newBuilder()
                         .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                         .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                         .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)
