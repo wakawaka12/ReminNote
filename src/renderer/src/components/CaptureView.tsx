@@ -165,7 +165,7 @@ export function CaptureView({ state }: { state: AppState }): React.JSX.Element {
                 color: isTask ? 'var(--accent-task-text)' : 'var(--accent-spark-text)'
               }}
             >
-              {isTask ? parsed.previewLabel : '拾光闪念'}
+              {isTask ? `${parsed.workDate.slice(5)} · ${parsed.previewLabel}` : '拾光闪念'}
             </span>
             {isTask && parsed.title !== text.trim() && (
               <span className="truncate max-w-[300px]" style={{ color: 'var(--text-sub)' }}>

@@ -111,7 +111,7 @@ type SettingsSection = 'root' | 'pet' | 'sync' | 'reminders' | 'bangumi' | 'quot
 
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const WEEK_STRIP_NAMES = ['一', '二', '三', '四', '五', '六', '日']
-const SUB_OFFSET_OPTIONS = [0, 30, 45, 60, 90]
+const SUB_OFFSET_OPTIONS = [0, 30, 45, 60, 90, 120]
 const REPEAT_TEXT: Record<TaskRepeatRule, string> = {
   none: '',
   daily: '每天',
@@ -3469,7 +3469,7 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                             type="text"
                             value={webdavUrlDraft}
                             onChange={(e) => setWebdavUrlDraft(e.target.value)}
-                            placeholder="https://dav.example.com/ReminNote"
+                            placeholder="https://dav.jianguoyun.com/dav/ReminNote"
                             className="flex-1 min-w-[200px] px-2 py-1 rounded-[7px] outline-none"
                             style={{
                               background: 'var(--ctrl-bg)',

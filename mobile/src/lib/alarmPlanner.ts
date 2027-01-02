@@ -98,23 +98,24 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
     const triggerMs = getTaskTriggerTimestamp(task, dayBoundaryHour)
     if (triggerMs === null || triggerMs <= nowMs + 3_000 || triggerMs > horizonMs) continue
 
-    // 非紧急任务落在免打扰时段内则跳过精确闹铃
-    if (
-      !task.urgent &&
-      isWithinQuietHours(new Date(triggerMs), quietEnabled, quietStart, quietEnd)
-    ) {
-      continue
-    }
+    // 非紧急任务落在免打扰时段内时顺延到免打扰结束时刻，避免静默丢失
+    const effectiveTriggerMs = task.urgent
+      ? triggerMs
+      : deferPastQuietHours(triggerMs, quietEnabled, quietStart, quietEnd)
+    if (effectiveTriggerMs <= nowMs + 3_000 || effectiveTriggerMs > horizonMs) continue
 
     const timeLabel =
       task.kind === 'range' && task.endTime
         ? `${task.startTime}–${task.endTime}`
         : task.startTime
     alarms.push({
-      id: stableHashId(`task:${task.id}:${triggerMs}`),
-      triggerAt: triggerMs,
+      id: stableHashId(`task:${task.id}:${effectiveTriggerMs}`),
+      triggerAt: effectiveTriggerMs,
       title: task.urgent ? `【紧急】${task.title}` : task.title,
-      body: `${timeLabel} · ReminNote 日程提醒`,
+      body:
+        effectiveTriggerMs > triggerMs
+          ? `${timeLabel}（免打扰顺延）· ReminNote 日程提醒`
+          : `${timeLabel} · ReminNote 日程提醒`,
       channel: task.urgent ? 'urgent' : 'timed',
       urgent: task.urgent,
       taskId: task.id,

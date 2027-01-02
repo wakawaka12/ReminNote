@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { App as CapApp } from '@capacitor/app'
+import { Browser } from '@capacitor/browser'
 import dayjs from 'dayjs'
 import {
   Bell,
@@ -9,6 +11,7 @@ import {
   ClipboardPaste,
   Clock,
   Cloud,
+  ExternalLink,
   RefreshCw,
   ShieldAlert,
   SunMoon,
@@ -114,6 +117,15 @@ export function SettingsTab({
 
   useEffect(() => {
     void refreshHealth()
+    const onFocus = () => void refreshHealth()
+    window.addEventListener('focus', onFocus)
+    const listenerPromise = CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void refreshHealth()
+    })
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      void listenerPromise.then((h) => h.remove()).catch(() => undefined)
+    }
   }, [])
 
   useEffect(() => {
@@ -273,7 +285,7 @@ export function SettingsTab({
                   type="text"
                   value={davUrlDraft}
                   onChange={(e) => setDavUrlDraft(e.target.value)}
-                  placeholder="WebDAV 地址"
+                  placeholder="https://dav.jianguoyun.com/dav/ReminNote"
                   className="w-full h-9 px-3 rounded-xl outline-none"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
@@ -330,10 +342,18 @@ export function SettingsTab({
                 <button
                   type="button"
                   onClick={() => {
+                    const checkAndroidPlainIp = (u: string): boolean =>
+                      isAndroidNative() &&
+                      /^http:\/\/\d{1,3}(?:\.\d{1,3}){3}(?::|\/|$)/i.test(u) &&
+                      !/^http:\/\/127\.0\.0\.1(?::|\/|$)/i.test(u)
                     if (syncMode === 'webdav') {
                       const cleanUrl = normalizeSyncServerUrl(davUrlDraft)
                       if (!cleanUrl || !davUserDraft.trim() || !davPassDraft) {
                         onToast('请填写有效 HTTPS 或 .local 地址及账号密码')
+                        return
+                      }
+                      if (checkAndroidPlainIp(cleanUrl)) {
+                        onToast('安卓端不支持局域网 IP 明文 HTTP，请改用 HTTPS 或 .local')
                         return
                       }
                       void onApplyPairing({
@@ -347,6 +367,10 @@ export function SettingsTab({
                       const cleanUrl = normalizeSyncServerUrl(urlDraft)
                       if (!cleanUrl || tokenDraft.trim().length < 16) {
                         onToast('请填写有效 HTTPS 或 .local 地址及 16 位以上 Token')
+                        return
+                      }
+                      if (checkAndroidPlainIp(cleanUrl)) {
+                        onToast('安卓端不支持局域网 IP 明文 HTTP，请改用 HTTPS 或 .local')
                         return
                       }
                       void onApplyPairing({
@@ -564,6 +588,22 @@ export function SettingsTab({
                   className="h-9 px-3 rounded-xl outline-none"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = 'https://next.bgm.tv/demo/access-token'
+                    try {
+                      await Browser.open({ url })
+                    } catch {
+                      window.open(url, '_blank', 'noopener,noreferrer')
+                    }
+                  }}
+                  className="self-start text-[11px] font-semibold inline-flex items-center gap-1"
+                  style={{ color: 'var(--anime)' }}
+                >
+                  获取 Access Token
+                  <ExternalLink size={11} />
+                </button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1">
@@ -848,7 +888,7 @@ function HealthRow({
     >
       <div className="flex items-center gap-2 min-w-0">
         {neutral ? (
-          <CheckCircle2 size={15} style={{ color: 'var(--anime)' }} className="shrink-0" />
+          <ShieldAlert size={15} style={{ color: 'var(--anime)' }} className="shrink-0" />
         ) : ok ? (
           <CheckCircle2 size={15} style={{ color: 'var(--ok)' }} className="shrink-0" />
         ) : (

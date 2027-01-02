@@ -129,4 +129,22 @@ describe('mobile/alarmPlanner', () => {
     expect(animeRows[0].title).toContain('新番一')
     expect(snap.openTaskIds).toEqual(['t-today'])
   })
+
+  it('免打扰时段内的非紧急定时任务自动顺延至免打扰结束而非丢弃', () => {
+    const now = new Date('2027-01-03T10:00:00')
+    const alarms = buildUpcomingAlarms({
+      tasks: [makeTask({ id: 't-quiet', title: '睡前喝水', kind: 'time', workDate: '2027-01-03', startTime: '23:45' })],
+      anime: [],
+      now,
+      dayBoundaryHour: 4,
+      quietEnabled: true,
+      quietStart: '23:30',
+      quietEnd: '08:00',
+      allDayIntervalHours: 0,
+      allDayEvePreviewEnabled: false,
+      mutedWorkDate: null
+    })
+    expect(alarms).toHaveLength(1)
+    expect(dayjs(alarms[0].triggerAt).format('YYYY-MM-DD HH:mm')).toBe('2027-01-04 08:00')
+  })
 })

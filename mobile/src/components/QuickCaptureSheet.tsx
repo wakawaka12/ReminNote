@@ -65,9 +65,9 @@ export function QuickCaptureSheet({
       const combined = [pendingShare.subject, pendingShare.text].filter(Boolean).join('\n').trim()
       setText(combined)
       if (pendingShare.imageBase64) {
-        void saveBase64ImageToLocal(pendingShare.imageBase64, pendingShare.imageMime || 'image/jpeg').then(
-          (name) => setImagePath(name)
-        )
+        void saveBase64ImageToLocal(pendingShare.imageBase64, pendingShare.imageMime || 'image/jpeg')
+          .then((name) => setImagePath(name))
+          .catch(() => setImagePath(null))
       } else {
         setImagePath(null)
       }

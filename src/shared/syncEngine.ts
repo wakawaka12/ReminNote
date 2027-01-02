@@ -341,12 +341,13 @@ export class CloudSyncEngine {
         serverTime: nowMs
       }
     } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : ''
       const msg =
-        err instanceof Error
-          ? err.name === 'TimeoutError'
-            ? 'WebDAV 连接超时'
-            : err.message
-          : 'WebDAV 网络异常'
+        err instanceof Error && err.name === 'TimeoutError'
+          ? 'WebDAV 连接超时'
+          : /CLEARTEXT communication/i.test(rawMsg)
+            ? '安卓端不支持 IP 明文 HTTP，请改用 HTTPS 或 .local 域名'
+            : rawMsg || 'WebDAV 网络异常'
       return this.emptyResult(msg)
     }
   }
@@ -472,12 +473,13 @@ export class CloudSyncEngine {
         serverTime: data.serverTime || this.now()
       }
     } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : ''
       const msg =
-        err instanceof Error
-          ? err.name === 'TimeoutError'
-            ? '云同步连接超时'
-            : err.message
-          : '云同步网络异常'
+        err instanceof Error && err.name === 'TimeoutError'
+          ? '云同步连接超时'
+          : /CLEARTEXT communication/i.test(rawMsg)
+            ? '安卓端不支持 IP 明文 HTTP，请改用 HTTPS 或 .local 域名'
+            : rawMsg || '云同步网络异常'
       return this.emptyResult(msg)
     }
   }

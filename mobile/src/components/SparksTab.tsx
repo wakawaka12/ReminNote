@@ -8,6 +8,7 @@ type Props = {
   notes: NoteItem[]
   onPromoteToTask: (note: NoteItem) => Promise<void>
   onArchiveNote: (id: string) => Promise<void>
+  onRestoreNote: (id: string) => Promise<void>
   onDismissNote: (id: string) => Promise<void>
   onOpenUrl: (url: string) => Promise<void>
   onPreviewImage: (url: string) => void
@@ -17,6 +18,7 @@ export function SparksTab({
   notes,
   onPromoteToTask,
   onArchiveNote,
+  onRestoreNote,
   onDismissNote,
   onOpenUrl,
   onPreviewImage
@@ -169,9 +171,27 @@ export function SparksTab({
             archivedNotes.slice(0, 20).map((note) => (
               <div
                 key={note.id}
-                className="card p-3 opacity-75 text-sm whitespace-pre-wrap break-words"
+                className="card p-3 opacity-85 text-sm space-y-2"
               >
-                {note.content}
+                <div className="whitespace-pre-wrap break-words">{note.content}</div>
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => void onRestoreNote(note.id)}
+                    className="h-7 px-2.5 rounded-lg font-semibold"
+                    style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+                  >
+                    恢复
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDismissNote(note.id)}
+                    className="h-7 px-2.5 rounded-lg font-semibold"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    删除
+                  </button>
+                </div>
               </div>
             ))}
         </div>

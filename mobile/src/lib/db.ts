@@ -172,6 +172,14 @@ export async function setSetting(key: string, value: string, now = Date.now()): 
   await db.put('settings', { key, value, updatedAt: now })
 }
 
+export async function restoreTask(task: TaskItem): Promise<void> {
+  const db = await getMobileDb()
+  const tx = db.transaction(['tasks', 'tombstones'], 'readwrite')
+  await tx.objectStore('tasks').put({ ...task, updatedAt: Date.now() })
+  await tx.objectStore('tombstones').delete(`task:${task.id}`)
+  await tx.done
+}
+
 export async function listAllTasks(): Promise<TaskItem[]> {
   const db = await getMobileDb()
   return db.getAll('tasks')

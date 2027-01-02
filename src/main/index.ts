@@ -1212,6 +1212,8 @@ function handleForegroundSample(sample: WinForegroundSample): void {
       hideBubbleCardImmediate()
       if (state.widgetMode === 'pet' && windows && !windows.pet.isDestroyed()) {
         windows.pet.hide()
+      } else if (state.widgetMode === 'bubble' && windows && !windows.bubble.isDestroyed()) {
+        windows.bubble.hide()
       }
     }
     syncPetTimers()
@@ -1223,7 +1225,7 @@ function handleForegroundSample(sample: WinForegroundSample): void {
       petExitFsTimer = setTimeout(() => {
         petExitFsTimer = null
         petHiddenByFullscreen = false
-        if (state.widgetMode === 'pet' && !petHiddenByLock) {
+        if (!petHiddenByLock) {
           showActiveWidget()
         }
         if (!state.inQuietHours) void flushDeferredAlerts('已退出全屏')
@@ -1278,7 +1280,7 @@ function handleForegroundSample(sample: WinForegroundSample): void {
 }
 
 function syncWinWatcher(): void {
-  const needed = process.platform === 'win32' && state.widgetMode === 'pet'
+  const needed = process.platform === 'win32'
   if (needed && !winWatcher) {
     winWatcher = new WinForegroundWatcher((sample) => handleForegroundSample(sample))
     winWatcher.start()
@@ -1501,7 +1503,9 @@ function deliverAlert(item: AlertItem): void {
           : item.kind === 'quota'
             ? '查看额度'
             : item.kind === 'anime'
-              ? '在 Kazumi 观看'
+              ? state.kazumiPath
+                ? '在 Kazumi 观看'
+                : '看番'
               : '标记完成',
       dismissLabel:
         item.allDayScope === 'single' || item.allDayScope === 'summary' ? '今日静默' : '知道了',
@@ -2744,6 +2748,9 @@ function registerIpc(): void {
       const idx = state.alerts.findIndex((a) => a.id === id)
       if (idx === -1) return
       const [item] = state.alerts.splice(idx, 1)
+      if (state.petSpeech?.kind === 'alert' && state.petSpeech.alertId === item.id) {
+        hidePetSpeechImmediate()
+      }
 
       if (action === 'dismiss') {
         cleanupAfterAlertResolved()
@@ -4014,10 +4021,13 @@ function registerIpc(): void {
         db?.setSetting('cloudSyncEnabled', payload.enabled ? '1' : '0')
       }
       if (typeof payload.serverUrl === 'string') {
-        const normalized = normalizeSyncServerUrl(payload.serverUrl)
-        if (normalized || !payload.serverUrl.trim()) {
+        const rawUrl = payload.serverUrl.trim()
+        const normalized = normalizeSyncServerUrl(rawUrl)
+        if (normalized || !rawUrl) {
           state.cloudSync.serverUrl = normalized
           db?.setSetting('cloudSyncUrl', normalized)
+        } else {
+          showToast('同步地址无效（公网需使用 https://）')
         }
       }
       if (typeof payload.token === 'string') {
@@ -4026,10 +4036,13 @@ function registerIpc(): void {
         db?.setSetting('cloudSyncToken', encryptSecret(trimmed))
       }
       if (typeof payload.webdavUrl === 'string') {
-        const normalizedDav = normalizeSyncServerUrl(payload.webdavUrl)
-        if (normalizedDav || !payload.webdavUrl.trim()) {
+        const rawDav = payload.webdavUrl.trim()
+        const normalizedDav = normalizeSyncServerUrl(rawDav)
+        if (normalizedDav || !rawDav) {
           state.cloudSync.webdavUrl = normalizedDav
           db?.setSetting('cloudSyncWebdavUrl', normalizedDav)
+        } else {
+          showToast('WebDAV 地址无效（公网需使用 https://）')
         }
       }
       if (typeof payload.webdavUsername === 'string') {
@@ -4144,6 +4157,16 @@ function registerIpc(): void {
       syncStateFromDb()
       if (res?.task.status === 'done') {
         rewardPetForAction(1, 4, 'taskDone', '白米饭 +1')
+        showToast(
+          res.spawnedTask
+            ? `已完成「${res.task.title}」，已生成下期任务`
+            : `已完成「${res.task.title}」`,
+          {
+            kind: 'uncomplete-task',
+            id: res.task.id,
+            spawnedTaskId: res.spawnedTask?.id ?? null
+          }
+        )
       }
     }
     cleanupAfterAlertResolved()
@@ -4282,7 +4305,7 @@ function refreshTrayMenu(): void {
 function setupTray(iconPath: string): void {
   const icon = nativeImage.createFromPath(iconPath)
   tray = new Tray(icon)
-  tray.setToolTip('ReminNote v2.4 — 桌面防遗忘伴侣')
+  tray.setToolTip('ReminNote v2.5 — 桌面防遗忘伴侣')
   tray.on('click', () => openMain())
   tray.on('double-click', () => openMain('schedule'))
   refreshTrayMenu()

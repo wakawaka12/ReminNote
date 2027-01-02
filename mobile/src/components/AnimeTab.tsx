@@ -173,7 +173,7 @@ export function AnimeTab({
       const list = await fetchMobileBangumiCalendar()
       setDiscoverList(sortBangumiCandidates(list, 'rank_asc'))
     } catch {
-      onToast('加载本季放送表失败')
+      onToast('加载失败，请检查代理或在设置→Bangumi 配置反代')
     } finally {
       setDiscoverLoading(false)
     }
@@ -187,7 +187,7 @@ export function AnimeTab({
       setDiscoverList(sortBangumiCandidates(list, 'score_desc'))
       setDiscoverDay('all')
     } catch {
-      onToast('Bangumi 搜索失败')
+      onToast('搜索失败，请检查代理或在设置→Bangumi 配置反代')
     } finally {
       setDiscoverLoading(false)
     }
@@ -543,8 +543,8 @@ export function AnimeTab({
                   className="h-9 px-3 rounded-xl"
                 />
               </div>
-              <div className="flex items-center gap-1">
-                {[0, 30, 60, 120].map((m) => (
+              <div className="flex flex-wrap items-center gap-1">
+                {[0, 30, 45, 60, 90, 120].map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -711,6 +711,7 @@ export function AnimeTab({
                         <div className="text-sm font-semibold truncate">{c.title}</div>
                         <div className="text-[11px] tabular mt-0.5" style={{ color: 'var(--text-sub)' }}>
                           {WEEKDAY_NAMES[c.weekday]}
+                          {c.airTime ? ` ${c.airTime}` : ''}
                           {c.score ? ` · ★${c.score.toFixed(1)}` : ''}
                           {c.rank ? ` · #${c.rank}` : ''}
                         </div>

@@ -39,6 +39,7 @@ import {
   listAllNotes,
   listAllTasks,
   patchAnime,
+  restoreTask,
   setSetting,
   toggleTask,
   updateNoteStatus,
@@ -79,6 +80,7 @@ export function App() {
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
   const [previewImg, setPreviewImg] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [undoTask, setUndoTask] = useState<TaskItem | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null)
   const [lastSyncError, setLastSyncError] = useState<string | null>(null)
@@ -89,16 +91,27 @@ export function App() {
   const syncTimerRef = useRef<number | null>(null)
   const syncMutexRef = useRef<Promise<void> | null>(null)
   const toastTimerRef = useRef<number | null>(null)
+  const didInitDateRef = useRef(false)
   const lastBackAtRef = useRef(0)
 
   const dayBoundaryHour = parseDayBoundaryHour(settings['dayBoundaryHour'], 4)
   const todayWorkDate = getWorkDate(new Date(), dayBoundaryHour)
   const syncEnabled = settings['cloudSyncEnabled'] === '1'
 
-  const showToast = useCallback((msg: string) => {
+  useEffect(() => {
+    if (didInitDateRef.current || settings['dayBoundaryHour'] === undefined) return
+    didInitDateRef.current = true
+    setSelectedDate(getWorkDate(new Date(), parseDayBoundaryHour(settings['dayBoundaryHour'], 4)))
+  }, [settings])
+
+  const showToast = useCallback((msg: string, undoTarget?: TaskItem) => {
     setToast(msg)
+    setUndoTask(undoTarget ?? null)
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600)
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null)
+      setUndoTask(null)
+    }, undoTarget ? 5000 : 2600)
   }, [])
 
   // 注册顶层弹层与 Tab 返回栈（优先级：大图预览 100 > 选择器 90 > 弹层 70 > 设置子页 50 > Tab 回退 20）
@@ -396,7 +409,7 @@ export function App() {
       setTab('schedule')
       showToast('已添加计划')
     } else {
-      const urlMatch = /https?:\/\/[^\s]+/.exec(payload.rawText)
+      const urlMatch = /https?:\/\/[^\s，。！？、；：（）【】《》"']+/.exec(payload.rawText)
       await createNote({
         content: payload.rawText,
         url: urlMatch ? urlMatch[0] : null,
@@ -441,10 +454,11 @@ export function App() {
   }
 
   const handleDeleteTask = async (id: string) => {
+    const prev = tasks.find((t) => t.id === id)
     await deleteTask(id)
     await reloadAll()
     scheduleSync()
-    showToast('已删除')
+    showToast('已删除', prev)
   }
 
   const handlePromoteNote = async (note: NoteItem) => {
@@ -579,6 +593,12 @@ export function App() {
               await reloadAll()
               scheduleSync()
               showToast('已归档')
+            }}
+            onRestoreNote={async (id) => {
+              await updateNoteStatus(id, 'active')
+              await reloadAll()
+              scheduleSync()
+              showToast('已恢复')
             }}
             onDismissNote={async (id) => {
               await updateNoteStatus(id, 'dismissed')
@@ -800,8 +820,24 @@ export function App() {
 
       {/* 轻提示 Toast */}
       {toast && (
-        <div className="fixed top-[calc(14px+max(env(safe-area-inset-top,0px),var(--rn-inset-top,0px)))] left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg bg-neutral-900/90 whitespace-nowrap">
-          {toast}
+        <div className="fixed top-[calc(14px+max(env(safe-area-inset-top,0px),var(--rn-inset-top,0px)))] left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg bg-neutral-900/90 whitespace-nowrap flex items-center gap-3">
+          <span>{toast}</span>
+          {undoTask && (
+            <button
+              type="button"
+              onClick={async () => {
+                const target = undoTask
+                setToast(null)
+                setUndoTask(null)
+                await restoreTask(target)
+                await reloadAll()
+                scheduleSync()
+              }}
+              className="underline font-bold text-amber-300"
+            >
+              撤销
+            </button>
+          )}
         </div>
       )}
     </div>

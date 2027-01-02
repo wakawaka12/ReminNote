@@ -291,18 +291,6 @@ export function PetMenuView({ state }: { state: AppState }): React.JSX.Element {
           <button
             type="button"
             onClick={() => {
-              window.reminnote.petCloseMenu()
-              void window.reminnote.toggleCapture()
-            }}
-            className="ctrl-btn px-2.5 py-1.5 text-[12px] font-medium flex items-center gap-2"
-          >
-            <PenLine size={13} strokeWidth={2} />
-            快速记录
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
               void window.reminnote.toggleMute()
               window.reminnote.petCloseMenu()
             }}
