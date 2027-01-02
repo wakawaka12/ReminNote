@@ -113,8 +113,10 @@ export async function getSetting(key: string): Promise<string | undefined> {
     const db = await getMobileDb()
     const row = await db.get('settings', key)
     if (row?.value) {
-      await saveNativeSecret(key, row.value)
-      await db.delete('settings', key)
+      const migrated = await saveNativeSecret(key, row.value)
+      if (migrated) {
+        await db.delete('settings', key)
+      }
       return row.value
     }
     return undefined
@@ -142,14 +144,17 @@ export async function getAllSettingsMap(): Promise<Record<string, string>> {
     const secrets = await getNativeSecrets()
     for (const [k, v] of legacyToMigrate) {
       if (!secrets[k]) {
-        await saveNativeSecret(k, v)
-        secrets[k] = v
+        const migrated = await saveNativeSecret(k, v)
+        if (migrated) {
+          secrets[k] = v
+          await db.delete('settings', k)
+        }
+      } else {
+        await db.delete('settings', k)
       }
-      await db.delete('settings', k)
     }
     for (const key of SECRET_SETTING_KEYS) {
       if (secrets[key] !== undefined) out[key] = secrets[key]
-      else delete out[key]
     }
   }
   return out
@@ -158,9 +163,11 @@ export async function getAllSettingsMap(): Promise<Record<string, string>> {
 export async function setSetting(key: string, value: string, now = Date.now()): Promise<void> {
   const db = await getMobileDb()
   if (isAndroidNative() && SECRET_SETTING_KEYS.has(key)) {
-    await saveNativeSecret(key, value)
-    await db.delete('settings', key)
-    return
+    const saved = await saveNativeSecret(key, value)
+    if (saved) {
+      await db.delete('settings', key)
+      return
+    }
   }
   await db.put('settings', { key, value, updatedAt: now })
 }

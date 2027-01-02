@@ -146,6 +146,55 @@ describe('CloudSyncEngine', () => {
     expect(appliedBundles).toHaveLength(1)
   })
 
+  it('WebDAV 412 重试时保留远端并发新增的附件列表并补拉', async () => {
+    let getCount = 0
+    let putCount = 0
+    const putBodies: string[] = []
+    const { adapter, writtenFiles } = makeAdapter(async (req) => {
+      if (req.method === 'MKCOL') return { ok: true, status: 201, etag: null, contentType: '' }
+      if (req.method === 'GET' && req.url.endsWith('sync-state.json')) {
+        getCount += 1
+        return {
+          ok: true,
+          status: 200,
+          etag: getCount === 1 ? '"e1"' : '"e2"',
+          contentType: 'application/json',
+          text: JSON.stringify({
+            version: 1,
+            updatedAt: 1000 + getCount,
+            bundle: createEmptySyncBundle(),
+            attachments: getCount === 1 ? [] : ['remote-new.png']
+          })
+        }
+      }
+      if (req.method === 'GET' && req.url.endsWith('remote-new.png')) {
+        return { ok: true, status: 200, etag: null, contentType: 'image/png', bytes: PNG_MAGIC }
+      }
+      if (req.method === 'PUT' && req.url.endsWith('sync-state.json')) {
+        putCount += 1
+        if (putCount === 1) return { ok: false, status: 412, etag: null, contentType: '' }
+        putBodies.push(req.bodyText || '')
+        return { ok: true, status: 200, etag: '"e3"', contentType: '' }
+      }
+      return { ok: false, status: 404, etag: null, contentType: '' }
+    })
+
+    const engine = new CloudSyncEngine(adapter)
+    const res = await engine.syncNow({
+      enabled: true,
+      mode: 'webdav',
+      serverUrl: '',
+      token: '',
+      webdavUrl: 'https://dav.example.com/reminnote',
+      webdavUsername: 'u',
+      webdavPassword: 'p',
+      deviceId: 'dev-1'
+    })
+    expect(res.ok).toBe(true)
+    expect(JSON.parse(putBodies[0]).attachments).toContain('remote-new.png')
+    expect(writtenFiles.has('remote-new.png')).toBe(true)
+  })
+
   it('WebDAV 遇到非 JSON 损坏响应时直接报错中止', async () => {
     const { adapter, appliedBundles } = makeAdapter(async (req) => {
       if (req.method === 'MKCOL') return { ok: true, status: 201, etag: null, contentType: '' }

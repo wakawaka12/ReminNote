@@ -17,10 +17,10 @@
 - **最小化同步范围**：`bangumiToken` 严格排除在跨端同步白名单之外，仅保存在本机设备。
 
 ### 3. 网络传输与 Android 安全策略
-- 所有公网同步地址与自定义反代地址强制使用 `https://`；仅 `localhost`、`127.*`、`::1`、`*.local` 及私有局域网 IP 允许 `http://`（便于家庭 NAS WebDAV）。
-- Android 启用 `allowBackup="false"`、收窄 `FileProvider` 暴露路径，并通过 `network_security_config.xml` 默认禁止明文 HTTP。
+- 所有公网同步地址与自定义反代地址强制使用 `https://`；桌面端允许 `localhost`、`127.*`、`::1`、`*.local` 及私有局域网 IP 使用 `http://`（便于家庭 NAS WebDAV）。
+- Android 启用 `allowBackup="false"`、收窄 `FileProvider` 暴露路径，并通过 `network_security_config.xml` 默认禁止明文 HTTP（仅对 `localhost`、`127.0.0.1`、`*.local` 放开明文 HTTP；私有 IP 仍须使用 HTTPS）。
 - 所有上传/下载附件与封面均执行体积上限与图片魔数（PNG / JPEG / WEBP / GIF）校验，Markdown 归档链接仅允许 `http://` / `https://` 协议。
-- 移动端原生 HTTP 桥拦截云厂商元数据与链路本地/未指定地址（如 `169.254.*`、`::ffff:169.254.*`、`0.0.0.0`、`fe80:*`、`fc00:*`、`fd*`）。
+- 移动端原生 HTTP 桥拦截云厂商元数据与链路本地/未指定/IPv6 ULA 地址（如 `169.254.*`、`::ffff:169.254.*`、`0.0.0.0`、`fe80:*`、`fc00::/7`），并在 OkHttp `Dns` 层二次校验解析结果以防 DNS Rebinding 与重定向绕过。
 
 ### 4. 可选 `sync-server` 自建服务端
 - `SYNC_TOKEN` 强要求至少 16 位字符，服务端采用 SHA-256 定长化 + `timingSafeEqual` 校验。
@@ -31,7 +31,7 @@
 ## 开源与防泄漏门禁
 
 - 严禁将 `.env*`、`data/`、`*.sqlite`、`endpoints.json`、`keystore.properties` 或个人令牌提交至 Git 仓库。
-- 公开构建与同步前自动执行 `npm run check:public` 门禁脚本，并在 GitHub Actions CI 中强制校验。
+- 公开构建与同步前自动执行 `pnpm check:public` 门禁脚本，并在 GitHub Actions CI 中强制校验。
 
 ## 报告安全问题
 

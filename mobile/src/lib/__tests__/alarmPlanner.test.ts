@@ -111,10 +111,11 @@ describe('mobile/alarmPlanner', () => {
     expect(alarms).toHaveLength(0)
   })
 
-  it('buildWidgetSnapshot 在小组件中混排最多 2 部今日新番并标记 isAnime', () => {
-    const now = new Date('2027-01-01T12:00:00') // 周五中午 —— 周五 23:00 + 60m = 周六 00:00（24h 内）
+  it('buildWidgetSnapshot 在小组件中混排最多 2 部今日新番并包含 openTaskIds', () => {
+    // 周五中午：周五 23:00 + 60m = 周六 00:00（< 凌晨换日 04:00，逻辑播放日仍属周五）
+    const now = new Date('2027-01-01T12:00:00')
     const snap = buildWidgetSnapshot(
-      [makeTask({ id: 't-today', workDate: '2027-01-02', title: '喝水' })],
+      [makeTask({ id: 't-today', workDate: '2027-01-01', title: '喝水' })],
       now,
       4,
       [
@@ -126,5 +127,6 @@ describe('mobile/alarmPlanner', () => {
     const animeRows = snap.tasks.filter((t) => t.isAnime)
     expect(animeRows).toHaveLength(2)
     expect(animeRows[0].title).toContain('新番一')
+    expect(snap.openTaskIds).toEqual(['t-today'])
   })
 })

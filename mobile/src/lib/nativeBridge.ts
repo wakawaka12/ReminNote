@@ -30,6 +30,7 @@ export type WidgetSnapshot = {
   openCount: number
   nextHint: string
   tasks: WidgetTaskItem[]
+  openTaskIds?: string[]
   updatedAt: number
 }
 
@@ -206,12 +207,13 @@ export async function consumeOpenTab(): Promise<string | null> {
   }
 }
 
-export async function saveNativeSecret(key: string, value: string): Promise<void> {
-  if (!isAndroidNative() || !key) return
+export async function saveNativeSecret(key: string, value: string): Promise<boolean> {
+  if (!isAndroidNative() || !key) return false
   try {
-    await NativePlugin.saveSecret({ key, value })
+    const res = await NativePlugin.saveSecret({ key, value })
+    return Boolean(res?.ok)
   } catch {
-    // 忽略受限环境写入异常
+    return false
   }
 }
 

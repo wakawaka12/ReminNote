@@ -17,7 +17,7 @@ import {
   formatWorkDateLabel,
   shiftWorkDate
 } from '@shared/date'
-import { computeSubReadySlot, getNextSubReadyTimestamp } from '@shared/anime'
+import { computeSubReadySlot, selectTodayAiringAnime } from '@shared/anime'
 import type { AnimeItem, TaskItem } from '@shared/types'
 import { MobileDatePickerButton } from './MobilePickers'
 import { AttachmentThumb } from './AttachmentThumb'
@@ -123,18 +123,10 @@ export function ScheduleTab({
 
   const openCount = dayTasks.filter((t) => t.status === 'open').length
   const doneCount = dayTasks.filter((t) => t.status === 'done').length
-  const todayAnime = useMemo(() => {
-    const now = new Date()
-    const limit = now.getTime() + 24 * 3_600_000
-    return anime
-      .filter((a) => a.collectionStatus === 'watching' && a.mode === 'airing')
-      .map((a) => {
-        const ts = getNextSubReadyTimestamp(a, now)
-        return ts && ts <= limit ? { a, ts } : null
-      })
-      .filter((x): x is { a: AnimeItem; ts: number } => x !== null)
-      .sort((x, y) => x.ts - y.ts)
-  }, [anime])
+  const todayAnime = useMemo(
+    () => selectTodayAiringAnime(anime, todayWorkDate, dayBoundaryHour),
+    [anime, todayWorkDate, dayBoundaryHour]
+  )
 
   return (
     <div className="px-4 pt-3 pb-24 space-y-3.5 max-w-lg mx-auto">
@@ -179,11 +171,11 @@ export function ScheduleTab({
           style={{ borderLeft: '3.5px solid var(--anime)' }}
         >
           <span className="text-xs font-semibold truncate">
-            今日新番：{todayAnime[0].a.title}
+            今日新番：{todayAnime[0].title}
             {todayAnime.length > 1 ? ` 等 ${todayAnime.length} 部` : ''}
           </span>
           <span className="text-[11px] font-semibold tabular shrink-0" style={{ color: 'var(--anime)' }}>
-            {computeSubReadySlot(todayAnime[0].a.weekday, todayAnime[0].a.airTime, todayAnime[0].a.subOffsetMin).readyTime} ›
+            {computeSubReadySlot(todayAnime[0].weekday, todayAnime[0].airTime, todayAnime[0].subOffsetMin).readyTime} ›
           </span>
         </button>
       ) : (

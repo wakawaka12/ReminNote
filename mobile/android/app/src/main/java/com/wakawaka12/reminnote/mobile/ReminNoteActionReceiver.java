@@ -36,6 +36,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
             String title = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_TITLE);
             String body = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_BODY);
             String taskId = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID);
+            String channel = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_CHANNEL);
             boolean urgent = intent.getBooleanExtra(ReminNoteAlarmScheduler.EXTRA_URGENT, false);
             ReminNoteAlarmScheduler.scheduleSnooze(
                     context,
@@ -43,6 +44,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
                     title == null ? "ReminNote 提醒" : title,
                     body == null ? "" : body,
                     taskId,
+                    channel,
                     urgent,
                     15L * 60L * 1000L
             );

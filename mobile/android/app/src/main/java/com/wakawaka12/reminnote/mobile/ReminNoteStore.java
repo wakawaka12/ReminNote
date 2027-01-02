@@ -125,7 +125,16 @@ public final class ReminNoteStore {
         saveScheduledAlarmIds(ctx, ids);
     }
 
-    public static synchronized void addSnoozeAlarm(Context ctx, int id, String taskId, long triggerAt) {
+    public static synchronized void addSnoozeAlarm(
+            Context ctx,
+            int id,
+            String taskId,
+            String title,
+            String body,
+            String channel,
+            boolean urgent,
+            long triggerAt
+    ) {
         try {
             long now = System.currentTimeMillis();
             JSONArray cur = new JSONArray(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "[]"));
@@ -140,11 +149,34 @@ public final class ReminNoteStore {
             JSONObject entry = new JSONObject();
             entry.put("id", id);
             entry.put("taskId", taskId == null ? "" : taskId);
+            entry.put("title", title == null ? "ReminNote 提醒" : title);
+            entry.put("body", body == null ? "" : body);
+            entry.put("channel", channel == null || channel.isEmpty() ? (urgent ? "urgent" : "timed") : channel);
+            entry.put("urgent", urgent);
             entry.put("triggerAt", triggerAt);
             next.put(entry);
             prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, next.toString()).apply();
         } catch (Exception ignored) {
         }
+    }
+
+    public static synchronized JSONArray getActiveSnoozeAlarms(Context ctx) {
+        JSONArray active = new JSONArray();
+        try {
+            long now = System.currentTimeMillis();
+            JSONArray cur = new JSONArray(prefs(ctx).getString(KEY_SNOOZE_ALARMS, "[]"));
+            for (int i = 0; i < cur.length(); i++) {
+                JSONObject o = cur.optJSONObject(i);
+                if (o == null) continue;
+                if (o.optLong("triggerAt", 0L) > now) active.put(o);
+            }
+        } catch (Exception ignored) {
+        }
+        return active;
+    }
+
+    public static synchronized void saveSnoozeAlarms(Context ctx, JSONArray arr) {
+        prefs(ctx).edit().putString(KEY_SNOOZE_ALARMS, arr == null ? "[]" : arr.toString()).apply();
     }
 
     public static synchronized JSONArray removeSnoozeAlarmsForTask(Context ctx, String taskId) {
@@ -169,8 +201,8 @@ public final class ReminNoteStore {
         return removedIds;
     }
 
-    public static synchronized void saveSecret(Context ctx, String key, String value) {
-        if (key == null || key.isEmpty()) return;
+    public static synchronized boolean saveSecret(Context ctx, String key, String value) {
+        if (key == null || key.isEmpty()) return false;
         try {
             JSONObject secrets = getSecretsJson(ctx);
             if (value == null || value.isEmpty()) {
@@ -181,9 +213,12 @@ public final class ReminNoteStore {
             String enc = encrypt(secrets.toString());
             if (!enc.isEmpty()) {
                 prefs(ctx).edit().putString(KEY_SECRETS, enc).apply();
+                return true;
             }
+            return false;
         } catch (Exception e) {
             Log.w("ReminNoteStore", "saveSecret failed", e);
+            return false;
         }
     }
 
@@ -204,7 +239,10 @@ public final class ReminNoteStore {
     }
 
     public static void saveSyncConfigJson(Context ctx, String json) {
-        prefs(ctx).edit().putString(KEY_SYNC, encrypt(json == null ? "{}" : json)).apply();
+        String enc = encrypt(json == null ? "{}" : json);
+        if (!enc.isEmpty()) {
+            prefs(ctx).edit().putString(KEY_SYNC, enc).apply();
+        }
     }
 
     public static JSONObject getSyncConfig(Context ctx) {

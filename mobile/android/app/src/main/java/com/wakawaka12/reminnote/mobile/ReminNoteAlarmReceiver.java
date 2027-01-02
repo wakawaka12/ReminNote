@@ -114,6 +114,7 @@ public class ReminNoteAlarmReceiver extends BroadcastReceiver {
             snoozeIntent.putExtra(ReminNoteAlarmScheduler.EXTRA_TITLE, title);
             snoozeIntent.putExtra(ReminNoteAlarmScheduler.EXTRA_BODY, body);
             snoozeIntent.putExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID, taskId);
+            snoozeIntent.putExtra(ReminNoteAlarmScheduler.EXTRA_CHANNEL, channelKey);
             snoozeIntent.putExtra(ReminNoteAlarmScheduler.EXTRA_URGENT, urgent);
             PendingIntent snoozePi = PendingIntent.getBroadcast(
                     context,

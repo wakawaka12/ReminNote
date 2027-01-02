@@ -28,6 +28,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONObject;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -36,6 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.Dns;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -56,7 +59,17 @@ public class ReminNoteNativePlugin extends Plugin {
     private static final String KAZUMI_PKG = "com.predidit.kazumi";
     private static final int MAX_HTTP_BODY_BYTES = 16 * 1024 * 1024;
     private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(4);
+    private static final Dns SAFE_DNS = hostname -> {
+        List<InetAddress> addrs = Dns.SYSTEM.lookup(hostname);
+        for (InetAddress addr : addrs) {
+            if (isBlockedInetAddress(addr)) {
+                throw new UnknownHostException("Blocked address");
+            }
+        }
+        return addrs;
+    };
     private static final OkHttpClient SHARED_HTTP_CLIENT = new OkHttpClient.Builder()
+            .dns(SAFE_DNS)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
@@ -152,9 +165,9 @@ public class ReminNoteNativePlugin extends Plugin {
             call.reject("Missing key");
             return;
         }
-        ReminNoteStore.saveSecret(getContext(), key, value);
+        boolean ok = ReminNoteStore.saveSecret(getContext(), key, value);
         JSObject ret = new JSObject();
-        ret.put("ok", true);
+        ret.put("ok", ok);
         call.resolve(ret);
     }
 
@@ -529,6 +542,39 @@ public class ReminNoteNativePlugin extends Plugin {
         }
         if (h.isEmpty() || "0.0.0.0".equals(h) || "::".equals(h)) return true;
         if (h.startsWith("169.254.") || h.startsWith("::ffff:169.254.")) return true;
-        return h.startsWith("fe80:") || h.startsWith("fc00:") || h.startsWith("fd");
+        // 仅对 IPv6 字面量拦截 fe80::/10 与 fc00::/7，避免误杀 fd 开头的正常域名
+        if (h.contains(":")) {
+            return h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd");
+        }
+        return false;
+    }
+
+    private static boolean isBlockedInetAddress(InetAddress addr) {
+        if (addr == null) return true;
+        if (addr.isLinkLocalAddress() || addr.isAnyLocalAddress() || addr.isMulticastAddress()) {
+            return true;
+        }
+        byte[] bytes = addr.getAddress();
+        if (bytes.length == 4) {
+            int b0 = bytes[0] & 0xFF;
+            int b1 = bytes[1] & 0xFF;
+            return b0 == 169 && b1 == 254;
+        }
+        if (bytes.length == 16) {
+            // IPv4-mapped IPv6 (::ffff:169.254.x.x)
+            boolean v4Mapped = true;
+            for (int i = 0; i < 10; i++) {
+                if (bytes[i] != 0) {
+                    v4Mapped = false;
+                    break;
+                }
+            }
+            if (v4Mapped && (bytes[10] & 0xFF) == 0xFF && (bytes[11] & 0xFF) == 0xFF) {
+                return (bytes[12] & 0xFF) == 169 && (bytes[13] & 0xFF) == 254;
+            }
+            // IPv6 ULA fc00::/7
+            return (bytes[0] & 0xFE) == 0xFC;
+        }
+        return false;
     }
 }

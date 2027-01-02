@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { computeSubReadySlot, getNextSubReadyTimestamp } from '@shared/anime'
+import { computeSubReadySlot, getNextSubReadyTimestamp, selectTodayAiringAnime } from '@shared/anime'
 import { formatWorkDateLabel, getWorkDate, shiftWorkDate } from '@shared/date'
 import { getTaskTriggerTimestamp, isWithinQuietHours } from '@shared/scheduler'
 import type { AllDayReminderInterval, AnimeItem, TaskItem } from '@shared/types'
@@ -260,26 +260,20 @@ export function buildWidgetSnapshot(
       return (a.startTime ?? '99:99').localeCompare(b.startTime ?? '99:99')
     })
 
-  // 混排今日即将更新的追番条目（最多 2 条），让核心功能在小组件一眼可见
-  const nowMs = now.getTime()
-  const endOfTodayMs = nowMs + 24 * 3_600_000
-  const todayAnimeItems = anime
-    .filter((a) => a.collectionStatus === 'watching' && a.mode === 'airing')
-    .map((a) => {
-      const ts = getNextSubReadyTimestamp(a, now)
-      return ts && ts <= endOfTodayMs ? { a, ts } : null
-    })
-    .filter((x): x is { a: AnimeItem; ts: number } => x !== null)
-    .sort((x, y) => x.ts - y.ts)
+  // 混排当前逻辑日应看的连载新番（最多 2 条），与桌面端/移动端日程页统一口径
+  const todayAnimeItems = selectTodayAiringAnime(anime, workDate, dayBoundaryHour)
     .slice(0, 2)
-    .map(({ a, ts }) => ({
-      id: `anime::${a.id}`,
-      title: `追番 · ${a.title}`,
-      timeLabel: dayjs(ts).format('HH:mm'),
-      urgent: false,
-      isAllDay: false,
-      isAnime: true
-    }))
+    .map((a) => {
+      const slot = computeSubReadySlot(a.weekday, a.airTime, a.subOffsetMin)
+      return {
+        id: `anime::${a.id}`,
+        title: `追番 · ${a.title}`,
+        timeLabel: slot.readyTime,
+        urgent: false,
+        isAllDay: false,
+        isAnime: true
+      }
+    })
 
   const overdueCount = tasks.filter((t) => t.status === 'open' && t.workDate < workDate).length
 
@@ -318,6 +312,7 @@ export function buildWidgetSnapshot(
     openCount: todayOpen.length + todayAnimeItems.length,
     nextHint,
     tasks: [...todayAnimeItems, ...taskRows],
+    openTaskIds: tasks.filter((t) => t.status === 'open').map((t) => t.id),
     updatedAt: now.getTime()
   }
 }

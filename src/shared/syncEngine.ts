@@ -285,7 +285,11 @@ export class CloudSyncEngine {
           nowMs
         )
         mergedDoc = remerged.mergedDoc
-        mergedDoc.attachments = Array.from(confirmedAttachments).sort()
+        const unionAttachments = new Set([
+          ...remerged.mergedDoc.attachments,
+          ...confirmedAttachments
+        ])
+        mergedDoc.attachments = Array.from(unionAttachments).sort()
         remoteEtag = retryGet.etag
         putRes = await putWithEtag(mergedDoc, remoteEtag)
       }

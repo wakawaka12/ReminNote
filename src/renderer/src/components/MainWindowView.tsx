@@ -41,6 +41,7 @@ import {
 import { formatQuotaCountdown, formatQuotaResetLocal } from '@shared/agyQuota'
 import {
   computeSubReadySlot,
+  selectTodayAiringAnime,
   sortAnimeList,
   sortBangumiCandidates,
   type CandidateSortBy
@@ -651,14 +652,14 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
     () => state.anime.filter((a) => a.collectionStatus === 'watching' && a.mode === 'airing'),
     [state.anime]
   )
-  const todayAiringAnime = useMemo(() => {
-    const [y, m, d] = state.todayWorkDate.split('-').map(Number)
-    const todayDow = new Date(y, (m || 1) - 1, d || 1).getDay()
-    return airingAnime
-      .map((a) => ({ item: a, slot: computeSubReadySlot(a.weekday, a.airTime, a.subOffsetMin) }))
-      .filter((entry) => entry.slot.readyWeekday === todayDow)
-      .sort((a, b) => a.slot.readyTime.localeCompare(b.slot.readyTime))
-  }, [airingAnime, state.todayWorkDate])
+  const todayAiringAnime = useMemo(
+    () =>
+      selectTodayAiringAnime(state.anime, state.todayWorkDate, state.dayBoundaryHour).map((item) => ({
+        item,
+        slot: computeSubReadySlot(item.weekday, item.airTime, item.subOffsetMin)
+      })),
+    [state.anime, state.todayWorkDate, state.dayBoundaryHour]
+  )
   const backlogAnime = useMemo(
     () => state.anime.filter((a) => a.collectionStatus === 'watching' && a.mode === 'backlog'),
     [state.anime]
@@ -2634,6 +2635,10 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                   {bgmLoading ? (
                     <div className="glass-card p-4 text-xs" style={{ color: 'var(--text-muted)' }}>
                       正在加载…
+                    </div>
+                  ) : visibleBgmResults.length === 0 ? (
+                    <div className="glass-card p-4 text-xs" style={{ color: 'var(--text-muted)' }}>
+                      {bgmMode === 'search' ? '未找到匹配番剧' : '该日暂无新番'}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">

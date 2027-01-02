@@ -157,6 +157,61 @@ public final class ReminNoteAlarmScheduler {
         } catch (Exception ignored) {
         }
         ReminNoteStore.saveScheduledAlarmIds(ctx, nextIds);
+
+        // 重建有效贪睡闹钟，并自动清理已在其他设备/端内完成的任务贪睡
+        java.util.HashSet<String> openTaskIds = new java.util.HashSet<>();
+        boolean hasOpenTaskIds = false;
+        try {
+            JSONObject widgetObj = new JSONObject(ReminNoteStore.getWidgetJson(ctx));
+            if (widgetObj.has("openTaskIds")) {
+                hasOpenTaskIds = true;
+                JSONArray openArr = widgetObj.optJSONArray("openTaskIds");
+                if (openArr != null) {
+                    for (int i = 0; i < openArr.length(); i++) {
+                        String tid = openArr.optString(i, "");
+                        if (!tid.isEmpty()) openTaskIds.add(tid);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        JSONArray activeSnoozes = ReminNoteStore.getActiveSnoozeAlarms(ctx);
+        JSONArray keepSnoozes = new JSONArray();
+        for (int i = 0; i < activeSnoozes.length(); i++) {
+            JSONObject s = activeSnoozes.optJSONObject(i);
+            if (s == null) continue;
+            int sid = s.optInt("id", -1);
+            long triggerAt = s.optLong("triggerAt", 0L);
+            String tid = s.optString("taskId", "");
+            if (sid <= 0 || triggerAt <= now + 1500L) continue;
+            if (!tid.isEmpty() && hasOpenTaskIds && !openTaskIds.contains(tid)) {
+                cancelSingleAlarmId(ctx, am, sid);
+                continue;
+            }
+            boolean urgent = s.optBoolean("urgent", false);
+            String channel = s.optString("channel", urgent ? "urgent" : "timed");
+            Intent si = new Intent(ctx, ReminNoteAlarmReceiver.class);
+            si.putExtra(EXTRA_ALARM_ID, sid);
+            si.putExtra(EXTRA_TITLE, s.optString("title", "ReminNote 提醒"));
+            si.putExtra(EXTRA_BODY, s.optString("body", ""));
+            si.putExtra(EXTRA_CHANNEL, channel);
+            si.putExtra(EXTRA_URGENT, urgent);
+            si.putExtra(EXTRA_TASK_ID, tid);
+            si.putExtra(EXTRA_ALLDAY_DATE, "");
+            si.putExtra(EXTRA_CAN_COMPLETE, !tid.isEmpty());
+            si.putExtra(EXTRA_CAN_SNOOZE, true);
+            si.putExtra(EXTRA_CAN_MUTE, false);
+            PendingIntent spi = PendingIntent.getBroadcast(
+                    ctx,
+                    sid,
+                    si,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            scheduleSingle(ctx, am, triggerAt, spi, urgent);
+            keepSnoozes.put(s);
+        }
+        ReminNoteStore.saveSnoozeAlarms(ctx, keepSnoozes);
     }
 
     public static void scheduleSnooze(
@@ -165,6 +220,7 @@ public final class ReminNoteAlarmScheduler {
             String title,
             String body,
             String taskId,
+            String channel,
             boolean urgent,
             long delayMs
     ) {
@@ -172,13 +228,14 @@ public final class ReminNoteAlarmScheduler {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
 
+        String effectiveChannel = (channel == null || channel.isEmpty()) ? (urgent ? "urgent" : "timed") : channel;
         int snoozeId = ((Math.abs(baseId + 7777)) % 199_999_900) + 100;
         long triggerAt = System.currentTimeMillis() + delayMs;
         Intent intent = new Intent(ctx, ReminNoteAlarmReceiver.class);
         intent.putExtra(EXTRA_ALARM_ID, snoozeId);
         intent.putExtra(EXTRA_TITLE, title);
         intent.putExtra(EXTRA_BODY, body);
-        intent.putExtra(EXTRA_CHANNEL, urgent ? "urgent" : "timed");
+        intent.putExtra(EXTRA_CHANNEL, effectiveChannel);
         intent.putExtra(EXTRA_URGENT, urgent);
         intent.putExtra(EXTRA_TASK_ID, taskId == null ? "" : taskId);
         intent.putExtra(EXTRA_ALLDAY_DATE, "");
@@ -193,7 +250,7 @@ public final class ReminNoteAlarmScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         scheduleSingle(ctx, am, triggerAt, pi, urgent);
-        ReminNoteStore.addSnoozeAlarm(ctx, snoozeId, taskId, triggerAt);
+        ReminNoteStore.addSnoozeAlarm(ctx, snoozeId, taskId, title, body, effectiveChannel, urgent, triggerAt);
     }
 
     public static void cancelTaskAlarms(Context ctx, String taskId) {

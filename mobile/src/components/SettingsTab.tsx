@@ -333,7 +333,7 @@ export function SettingsTab({
                     if (syncMode === 'webdav') {
                       const cleanUrl = normalizeSyncServerUrl(davUrlDraft)
                       if (!cleanUrl || !davUserDraft.trim() || !davPassDraft) {
-                        onToast('请填写有效 HTTPS/局域网地址及账号密码')
+                        onToast('请填写有效 HTTPS 或 .local 地址及账号密码')
                         return
                       }
                       void onApplyPairing({
@@ -346,7 +346,7 @@ export function SettingsTab({
                     } else {
                       const cleanUrl = normalizeSyncServerUrl(urlDraft)
                       if (!cleanUrl || tokenDraft.trim().length < 16) {
-                        onToast('请填写有效 HTTPS/局域网地址及 16 位以上 Token')
+                        onToast('请填写有效 HTTPS 或 .local 地址及 16 位以上 Token')
                         return
                       }
                       void onApplyPairing({
