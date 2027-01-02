@@ -13,6 +13,7 @@ import {
   mergeSyncTasks,
   mergeTombstones,
   mergeWebDavDocuments,
+  normalizeSyncServerUrl,
   type SyncSettingEntry
 } from '../sync'
 import { buildKazumiDeepLink } from '../kazumiLink'
@@ -229,5 +230,30 @@ describe('shared/sync', () => {
       'kazumi://search?query=%E8%83%86%E5%A4%A7%E5%85%9A'
     )
     expect(buildKazumiDeepLink({})).toBeNull()
+  })
+
+  it('mergeSyncAnime 按正数 bgmSubjectId 去重并保留较新记录', () => {
+    const older = makeAnime({
+      id: 'local-1',
+      bgmSubjectId: 400602,
+      title: '旧标题',
+      updatedAt: 1000
+    })
+    const newer = makeAnime({
+      id: 'remote-9',
+      bgmSubjectId: 400602,
+      title: '新标题',
+      updatedAt: 2000
+    })
+    const merged = mergeSyncAnime([older], [newer], [])
+    expect(merged.merged).toHaveLength(1)
+    expect(merged.merged[0].title).toBe('新标题')
+  })
+
+  it('normalizeSyncServerUrl 拒绝公网 http 但允许 https 与本地/局域网 http', () => {
+    expect(normalizeSyncServerUrl('http://example.com')).toBe('')
+    expect(normalizeSyncServerUrl('https://example.com/')).toBe('https://example.com')
+    expect(normalizeSyncServerUrl('http://192.168.1.10:8787/')).toBe('http://192.168.1.10:8787')
+    expect(normalizeSyncServerUrl('http://127.0.0.1:8787')).toBe('http://127.0.0.1:8787')
   })
 })

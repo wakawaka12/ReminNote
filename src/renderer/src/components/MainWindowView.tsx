@@ -399,7 +399,7 @@ function TaskRow({
       <button
         type="button"
         onClick={() => void window.reminnote.toggleTask(task.id)}
-        className="w-4 h-4 mt-0.5 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer"
+        className="w-5 h-5 mt-0.5 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer"
         style={{
           borderColor: done ? 'var(--status-success)' : task.urgent ? 'var(--accent-urgent)' : 'var(--text-muted)',
           background: done ? 'var(--status-success)' : 'transparent',
@@ -408,7 +408,7 @@ function TaskRow({
         data-tip={done ? '恢复未完成' : '标记完成'}
         aria-label={done ? '恢复未完成' : '标记完成'}
       >
-        {done && <Check size={11} strokeWidth={3} />}
+        {done && <Check size={12} strokeWidth={3} />}
       </button>
       <div className="flex-1 min-w-0" onDoubleClick={beginEdit}>
         <div className="flex items-center gap-1.5 min-w-0">
@@ -2706,12 +2706,36 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                     {visibleAnime.map(renderAnimeCard)}
                   </div>
                 ) : (
-                  <div className="glass-card p-4 text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {localAnimeFilter
-                      ? '未找到匹配的番剧'
-                      : effectiveAnimeTab === 'airing'
-                        ? '暂无连载新番'
-                        : '当前分类暂无番剧'}
+                  <div className="glass-card p-4 text-xs flex flex-wrap items-center justify-between gap-2" style={{ color: 'var(--text-muted)' }}>
+                    <span>
+                      {localAnimeFilter
+                        ? '未找到匹配的番剧'
+                        : effectiveAnimeTab === 'airing'
+                          ? '暂无连载新番'
+                          : '当前分类暂无番剧'}
+                    </span>
+                    {!localAnimeFilter && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleLoadCalendar()}
+                          className="ctrl-btn px-2.5 py-1 text-xs font-semibold"
+                        >
+                          本季新番
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPage('settings')
+                            setSettingsSection('bangumi')
+                          }}
+                          className="px-2.5 py-1 rounded-[6px] text-xs font-semibold cursor-pointer"
+                          style={{ background: 'var(--accent-anime-soft)', color: 'var(--accent-anime-text)' }}
+                        >
+                          绑定 Bangumi
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -4348,28 +4372,28 @@ export function MainWindowView({ state }: { state: AppState }): React.JSX.Elemen
                           onClick={() => void window.reminnote.openFolder('data')}
                           className="ctrl-btn px-3 py-1.5 font-semibold"
                         >
-                          data
+                          数据
                         </button>
                         <button
                           type="button"
                           onClick={() => void window.reminnote.openFolder('notes')}
                           className="ctrl-btn px-3 py-1.5 font-semibold"
                         >
-                          notes
+                          笔记
                         </button>
                         <button
                           type="button"
                           onClick={() => void window.reminnote.openFolder('attachments')}
                           className="ctrl-btn px-3 py-1.5 font-semibold"
                         >
-                          attachments
+                          附件
                         </button>
                         <button
                           type="button"
                           onClick={() => void window.reminnote.openFolder('backups')}
                           className="ctrl-btn px-3 py-1.5 font-semibold"
                         >
-                          backups
+                          备份
                         </button>
                       </div>
                     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareTasksByLogicalTime, getLogicalTimeMinutes } from '../date'
+import { compareTasksByLogicalTime, getLogicalTimeMinutes, parseDayBoundaryHour } from '../date'
 import {
   computeRollingRepeatSpawns,
   evaluateAllDayReminders,
@@ -319,5 +319,28 @@ describe('scheduler pure helpers', () => {
     expect(evening.map((e) => e.alert.allDayScope)).toEqual(['single', 'eve'])
     expect(evening[0].alert.urgent).toBe(true)
     expect(evening[1].alert.sub).toContain('【紧急】体检')
+  })
+
+  it('parseDayBoundaryHour 正确保留 0 点并安全回退空值', () => {
+    expect(parseDayBoundaryHour('0', 4)).toBe(0)
+    expect(parseDayBoundaryHour(0, 4)).toBe(0)
+    expect(parseDayBoundaryHour('', 4)).toBe(4)
+    expect(parseDayBoundaryHour(undefined, 4)).toBe(4)
+  })
+
+  it('computeRollingRepeatSpawns 对超过 400 天未打开的旧每日任务快进到今日窗口', () => {
+    const oldDaily = makeTask({
+      id: 'old-daily',
+      title: '喝水',
+      kind: 'time',
+      workDate: '2025-01-01',
+      startTime: '10:00',
+      repeatRule: 'daily',
+      status: 'open'
+    })
+    const spawns = computeRollingRepeatSpawns([oldDaily], '2027-01-02', 7)
+    expect(spawns.length).toBe(7)
+    expect(spawns[0].workDate).toBe('2027-01-02')
+    expect(spawns[6].workDate).toBe('2027-01-08')
   })
 })

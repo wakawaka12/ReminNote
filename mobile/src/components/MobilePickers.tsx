@@ -71,10 +71,11 @@ export function MobileDatePickerButton({
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-t-[24px] p-4 space-y-3 safe-bottom"
+            className="w-full max-w-lg rounded-t-[24px] p-4 pt-2.5 space-y-3 safe-bottom"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="w-10 h-1 rounded-full mx-auto" style={{ background: 'var(--border-strong)' }} />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1">
                 <button
@@ -151,7 +152,7 @@ export function MobileDatePickerButton({
                           ? 'var(--accent-soft)'
                           : 'transparent',
                       color: selected
-                        ? '#fff'
+                        ? 'var(--on-accent)'
                         : isToday
                           ? 'var(--accent)'
                           : cell.inMonth
@@ -225,10 +226,11 @@ export function MobileTimePickerButton({
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-t-[24px] p-4 space-y-3 safe-bottom"
+            className="w-full max-w-lg rounded-t-[24px] p-4 pt-2.5 space-y-3 safe-bottom"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="w-10 h-1 rounded-full mx-auto" style={{ background: 'var(--border-strong)' }} />
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -250,8 +252,8 @@ export function MobileTimePickerButton({
                   onChange(`${hour}:${minute}`)
                   setOpen(false)
                 }}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white btn-press"
-                style={{ background: 'var(--accent)' }}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold btn-press"
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
               >
                 确定
               </button>
@@ -285,7 +287,7 @@ export function MobileTimePickerButton({
                 </div>
                 <div
                   ref={hourListRef}
-                  className="h-48 overflow-y-auto rounded-2xl p-1.5 space-y-1"
+                  className="h-48 overflow-y-auto rounded-2xl p-1.5 space-y-1 snap-y snap-mandatory"
                   style={{ background: 'var(--surface-subtle)' }}
                 >
                   {HOURS.map((h) => {
@@ -296,10 +298,10 @@ export function MobileTimePickerButton({
                         type="button"
                         data-val={h}
                         onClick={() => setHour(h)}
-                        className="w-full h-9 rounded-xl text-[15px] font-semibold tabular btn-press"
+                        className="w-full h-9 rounded-xl text-[15px] font-semibold tabular btn-press snap-center"
                         style={{
                           background: active ? 'var(--accent)' : 'transparent',
-                          color: active ? '#fff' : 'var(--text)'
+                          color: active ? 'var(--on-accent)' : 'var(--text)'
                         }}
                       >
                         {h}
@@ -315,7 +317,7 @@ export function MobileTimePickerButton({
                 </div>
                 <div
                   ref={minuteListRef}
-                  className="h-48 overflow-y-auto rounded-2xl p-1.5 space-y-1"
+                  className="h-48 overflow-y-auto rounded-2xl p-1.5 space-y-1 snap-y snap-mandatory"
                   style={{ background: 'var(--surface-subtle)' }}
                 >
                   {MINUTES.map((m) => {
@@ -326,10 +328,10 @@ export function MobileTimePickerButton({
                         type="button"
                         data-val={m}
                         onClick={() => setMinute(m)}
-                        className="w-full h-9 rounded-xl text-[15px] font-semibold tabular btn-press"
+                        className="w-full h-9 rounded-xl text-[15px] font-semibold tabular btn-press snap-center"
                         style={{
                           background: active ? 'var(--accent)' : 'transparent',
-                          color: active ? '#fff' : 'var(--text)'
+                          color: active ? 'var(--on-accent)' : 'var(--text)'
                         }}
                       >
                         {m}

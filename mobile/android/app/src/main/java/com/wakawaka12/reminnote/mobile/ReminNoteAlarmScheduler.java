@@ -172,7 +172,7 @@ public final class ReminNoteAlarmScheduler {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
 
-        int snoozeId = Math.abs(baseId + 7777);
+        int snoozeId = ((Math.abs(baseId + 7777)) % 199_999_900) + 100;
         long triggerAt = System.currentTimeMillis() + delayMs;
         Intent intent = new Intent(ctx, ReminNoteAlarmReceiver.class);
         intent.putExtra(EXTRA_ALARM_ID, snoozeId);
@@ -193,6 +193,36 @@ public final class ReminNoteAlarmScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         scheduleSingle(ctx, am, triggerAt, pi, urgent);
+        ReminNoteStore.trackScheduledAlarmId(ctx, snoozeId);
+    }
+
+    public static void cancelTaskAlarms(Context ctx, String taskId) {
+        if (taskId == null || taskId.isEmpty()) return;
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            JSONArray list = new JSONArray(ReminNoteStore.getAlarmsJson(ctx));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item == null || !taskId.equals(item.optString("taskId", ""))) continue;
+                int id = item.optInt("id", -1);
+                if (id < 0) continue;
+                for (int cancelId : new int[]{id, ((Math.abs(id + 7777)) % 199_999_900) + 100}) {
+                    Intent cancelIntent = new Intent(ctx, ReminNoteAlarmReceiver.class);
+                    PendingIntent pi = PendingIntent.getBroadcast(
+                            ctx,
+                            cancelId,
+                            cancelIntent,
+                            PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    if (pi != null) {
+                        am.cancel(pi);
+                        pi.cancel();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private static void scheduleSingle(

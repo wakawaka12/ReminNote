@@ -6,21 +6,22 @@
     android:background="@drawable/widget_row_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="10dp"
-    android:paddingVertical="8dp">
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="4dp">
 
     <ImageView
         android:id="@+id/widget_item_check"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
         android:contentDescription="完成任务"
+        android:padding="7dp"
         android:src="@drawable/widget_check_ring" />
 
     <TextView
         android:id="@+id/widget_item_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="9dp"
+        android:layout_marginStart="4dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"

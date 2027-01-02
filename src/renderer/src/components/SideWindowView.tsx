@@ -141,111 +141,6 @@ export function SideWindowView({ state }: { state: AppState }): React.JSX.Elemen
 
       {/* 中间滚动列表 */}
       <div className="flex-1 overflow-y-auto soft-scroll space-y-3 pr-0.5">
-        {state.agyQuota.enabled && (() => {
-          const agy = state.agyQuota
-          const grouped = new Map<string, typeof agy.buckets>()
-          for (const b of agy.buckets) {
-            const list = grouped.get(b.groupShort) ?? []
-            list.push(b)
-            grouped.set(b.groupShort, list)
-          }
-          const barColor = (pct: number): string =>
-            pct <= agy.lowThresholdPct
-              ? 'var(--accent-urgent)'
-              : pct <= 40
-                ? '#F59E0B'
-                : 'var(--status-success)'
-          return (
-            <div className="glass-card bar-left bar-spark p-2.5 pl-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => void window.reminnote.openMainWindow('settings')}
-                  className="flex items-center gap-1.5 min-w-0 cursor-pointer hover:opacity-85"
-                  data-tip="仅在 Antigravity 运行时每 5 分钟自动检测，未运行时暂停轮询（点击查看详情）"
-                >
-                  <span className="text-xs font-semibold whitespace-nowrap">反重力额度</span>
-                  <span
-                    className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 whitespace-nowrap"
-                    style={{
-                      background: agy.antigravityRunning ? 'var(--accent-spark-soft)' : 'var(--ctrl-bg)',
-                      color: agy.antigravityRunning ? 'var(--accent-spark-text)' : 'var(--text-muted)'
-                    }}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{
-                        background: agy.antigravityRunning ? 'var(--status-success)' : 'var(--text-muted)'
-                      }}
-                    />
-                    {agy.antigravityRunning ? '运行中' : '待机'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void window.reminnote.refreshAgyQuota()}
-                  disabled={agy.loading}
-                  className="ctrl-btn w-6 h-6 flex items-center justify-center shrink-0 disabled:opacity-60"
-                  data-tip="手动刷新反重力额度"
-                  aria-label="手动刷新反重力额度"
-                >
-                  <RefreshCw size={12} strokeWidth={2} className={agy.loading ? 'animate-spin' : ''} />
-                </button>
-              </div>
-
-              {grouped.size === 0 ? (
-                <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                  {agy.loading
-                    ? '正在查询额度...'
-                    : agy.lastError || '暂无数据'}
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {Array.from(grouped.entries()).map(([groupName, items]) => (
-                    <div key={groupName} className="space-y-1">
-                      <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-sub)' }}>
-                        {groupName}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {items.map((b) => {
-                          const localReset = formatQuotaResetLocal(b.resetTime)
-                          const tip = b.resetTime
-                            ? `${b.groupShort} ${b.windowLabel}：剩 ${b.remainingPct}% · ${formatQuotaCountdown(b.resetTime)}${localReset ? ` (${localReset})` : ''}`
-                            : `${b.groupShort} ${b.windowLabel}：满额 100%`
-                          return (
-                            <div key={b.id} className="space-y-0.5 min-w-0" data-tip={tip}>
-                              <div className="flex items-center justify-between text-[10px] tabular">
-                                <span style={{ color: 'var(--text-muted)' }}>
-                                  {b.window === 'weekly' ? '周' : b.windowLabel}
-                                </span>
-                                <span className="font-semibold" style={{ color: barColor(b.remainingPct) }}>
-                                  {b.remainingPct}%
-                                </span>
-                              </div>
-                              <div
-                                className="h-1.5 rounded-full overflow-hidden"
-                                style={{ background: 'var(--ctrl-bg)' }}
-                              >
-                                <div
-                                  className="h-full rounded-full transition-all duration-300"
-                                  style={{
-                                    width: `${Math.max(2, Math.min(100, b.remainingPct))}%`,
-                                    background: barColor(b.remainingPct)
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })()}
-
         {state.overdueTasks.length > 0 && (
           <div className="glass-card bar-left bar-task p-2.5 pl-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -447,6 +342,98 @@ export function SideWindowView({ state }: { state: AppState }): React.JSX.Elemen
             </div>
           </div>
         )}
+        {state.agyQuota.enabled && (() => {
+          const agy = state.agyQuota
+          const grouped = new Map<string, typeof agy.buckets>()
+          for (const b of agy.buckets) {
+            const list = grouped.get(b.groupShort) ?? []
+            list.push(b)
+            grouped.set(b.groupShort, list)
+          }
+          const barColor = (pct: number): string =>
+            pct <= agy.lowThresholdPct
+              ? 'var(--accent-urgent)'
+              : pct <= 40
+                ? '#F59E0B'
+                : 'var(--status-success)'
+          return (
+            <div className="glass-card bar-left bar-spark p-2.5 pl-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => void window.reminnote.openMainWindow('settings')}
+                  className="flex items-center gap-1.5 min-w-0 cursor-pointer hover:opacity-85"
+                >
+                  <span className="text-xs font-semibold whitespace-nowrap">反重力额度</span>
+                  <span
+                    className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 whitespace-nowrap"
+                    style={{
+                      background: agy.antigravityRunning ? 'var(--accent-spark-soft)' : 'var(--ctrl-bg)',
+                      color: agy.antigravityRunning ? 'var(--accent-spark-text)' : 'var(--text-muted)'
+                    }}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{
+                        background: agy.antigravityRunning ? 'var(--status-success)' : 'var(--text-muted)'
+                      }}
+                    />
+                    {agy.antigravityRunning ? '运行中' : '待机'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void window.reminnote.refreshAgyQuota()}
+                  disabled={agy.loading}
+                  className="ctrl-btn w-6 h-6 flex items-center justify-center shrink-0 disabled:opacity-60"
+                  aria-label="手动刷新反重力额度"
+                >
+                  <RefreshCw size={12} strokeWidth={2} className={agy.loading ? 'animate-spin' : ''} />
+                </button>
+              </div>
+              {grouped.size > 0 && (
+                <div className="space-y-1.5">
+                  {Array.from(grouped.entries()).map(([groupName, items]) => (
+                    <div key={groupName} className="space-y-1">
+                      <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-sub)' }}>
+                        {groupName}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {items.map((b) => {
+                          const localReset = formatQuotaResetLocal(b.resetTime)
+                          const tip = b.resetTime
+                            ? `${b.groupShort} ${b.windowLabel}：剩 ${b.remainingPct}% · ${formatQuotaCountdown(b.resetTime)}${localReset ? ` (${localReset})` : ''}`
+                            : `${b.groupShort} ${b.windowLabel}：满额 100%`
+                          return (
+                            <div key={b.id} className="space-y-0.5 min-w-0" data-tip={tip}>
+                              <div className="flex items-center justify-between text-[10px] tabular">
+                                <span style={{ color: 'var(--text-muted)' }}>
+                                  {b.window === 'weekly' ? '周' : b.windowLabel}
+                                </span>
+                                <span className="font-semibold" style={{ color: barColor(b.remainingPct) }}>
+                                  {b.remainingPct}%
+                                </span>
+                              </div>
+                              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--ctrl-bg)' }}>
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${Math.max(2, Math.min(100, b.remainingPct))}%`,
+                                    background: barColor(b.remainingPct)
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </div>
 
       {/* 底部快速唤起快录浮窗 */}

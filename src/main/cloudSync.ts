@@ -130,13 +130,21 @@ export class ReminNoteCloudSync {
       })
 
       let remoteDoc: Partial<WebDavSyncDocument> | null = null
+      let remoteEtag: string | null = getRes.headers.get('etag')
       if (getRes.status === 401 || getRes.status === 403) {
         return this.emptyResult('WebDAV 鉴权失败，请检查账号或应用密码')
       }
       if (getRes.status === 200) {
         const text = await getRes.text()
         if (text.trim()) {
-          remoteDoc = JSON.parse(text) as Partial<WebDavSyncDocument>
+          try {
+            remoteDoc = JSON.parse(text) as Partial<WebDavSyncDocument>
+          } catch {
+            return this.emptyResult('WebDAV 返回非 JSON 数据（请检查地址或网络劫持）')
+          }
+          if (!remoteDoc || typeof remoteDoc !== 'object' || Array.isArray(remoteDoc)) {
+            return this.emptyResult('WebDAV 同步文件格式无效')
+          }
         }
       } else if (getRes.status !== 404) {
         return this.emptyResult(`WebDAV 读取失败 HTTP ${getRes.status}`)
@@ -174,6 +182,7 @@ export class ReminNoteCloudSync {
             signal: AbortSignal.timeout(this.timeoutMs)
           })
           if (putImg.ok) confirmedAttachments.add(fileName)
+          else confirmedAttachments.delete(fileName)
         } catch {
           confirmedAttachments.delete(fileName)
         }
@@ -205,15 +214,53 @@ export class ReminNoteCloudSync {
 
       mergedDoc.attachments = Array.from(confirmedAttachments).sort()
 
-      const putRes = await this.fetchFn(stateUrl, {
+      const putHeaders: Record<string, string> = {
+        Authorization: authHeader,
+        'Content-Type': 'application/json; charset=utf-8'
+      }
+      if (remoteEtag) putHeaders['If-Match'] = remoteEtag
+
+      let putRes = await this.fetchFn(stateUrl, {
         method: 'PUT',
-        headers: {
-          Authorization: authHeader,
-          'Content-Type': 'application/json; charset=utf-8'
-        },
+        headers: putHeaders,
         body: JSON.stringify(mergedDoc),
         signal: AbortSignal.timeout(this.timeoutMs)
       })
+
+      // 412 并发冲突：重拉远端并重新合并后重试一次，防止静默覆盖
+      if (putRes.status === 412) {
+        const retryGet = await this.fetchFn(stateUrl, {
+          method: 'GET',
+          headers: { Authorization: authHeader, Accept: 'application/json' },
+          signal: AbortSignal.timeout(this.timeoutMs)
+        })
+        if (retryGet.status === 200) {
+          const retryText = await retryGet.text()
+          if (retryText.trim()) {
+            const latestRemote = JSON.parse(retryText) as Partial<WebDavSyncDocument>
+            const remerged = mergeWebDavDocuments(
+              this.db.exportSyncBundleSince(0),
+              Array.from(confirmedAttachments),
+              latestRemote,
+              nowMs
+            )
+            this.db.applyRemoteSyncBundle(remerged.mergedDoc.bundle, nowMs)
+            remerged.mergedDoc.attachments = Array.from(confirmedAttachments).sort()
+            const retryHeaders: Record<string, string> = {
+              Authorization: authHeader,
+              'Content-Type': 'application/json; charset=utf-8'
+            }
+            const nextEtag = retryGet.headers.get('etag')
+            if (nextEtag) retryHeaders['If-Match'] = nextEtag
+            putRes = await this.fetchFn(stateUrl, {
+              method: 'PUT',
+              headers: retryHeaders,
+              body: JSON.stringify(remerged.mergedDoc),
+              signal: AbortSignal.timeout(this.timeoutMs)
+            })
+          }
+        }
+      }
       if (!putRes.ok) {
         if (putRes.status === 401 || putRes.status === 403) {
           return this.emptyResult('WebDAV 写入被拒绝，请检查权限或应用密码')

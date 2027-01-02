@@ -13,6 +13,7 @@ public class ReminNoteBootReceiver extends BroadcastReceiver {
                 || "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(action)) {
             ReminNoteAlarmScheduler.rescheduleAll(context, ReminNoteStore.getAlarmsJson(context));
             ReminNoteWidgetProvider.refreshAll(context);
+            ReminNoteRescheduleWorker.ensureScheduled(context);
         }
     }
 }

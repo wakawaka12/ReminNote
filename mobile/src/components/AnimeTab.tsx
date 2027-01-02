@@ -24,7 +24,7 @@ import {
 } from '../lib/bangumi'
 import { launchKazumiOrFallback } from '../lib/nativeBridge'
 import { useBackHandler } from '../lib/backHandler'
-import { MobileSelectButton } from './MobilePickers'
+import { MobileSelectButton, MobileTimePickerButton } from './MobilePickers'
 import { PosterImg } from './PosterImg'
 
 type Props = {
@@ -38,6 +38,8 @@ type Props = {
   onWatchPlusOne: (id: string) => Promise<void>
   onTogglePin: (item: AnimeItem) => Promise<void>
   onToggleMode: (item: AnimeItem) => Promise<void>
+  onUpdateAnime?: (id: string, patch: Partial<AnimeItem>) => Promise<void>
+  onOpenSettings?: () => void
   onDeleteAnime: (id: string) => Promise<void>
   onOpenUrl: (url: string) => Promise<void>
   onToast: (msg: string) => void
@@ -76,6 +78,8 @@ export function AnimeTab({
   onWatchPlusOne,
   onTogglePin,
   onToggleMode,
+  onUpdateAnime,
+  onOpenSettings,
   onDeleteAnime,
   onOpenUrl,
   onToast
@@ -86,6 +90,9 @@ export function AnimeTab({
   const [syncing, setSyncing] = useState(false)
   const [discoverOpen, setDiscoverOpen] = useState(false)
   useBackHandler(discoverOpen, () => setDiscoverOpen(false), 70)
+  const [editingAnime, setEditingAnime] = useState<AnimeItem | null>(null)
+  useBackHandler(Boolean(editingAnime), () => setEditingAnime(null), 75)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [searchKey, setSearchKey] = useState('')
   const [discoverList, setDiscoverList] = useState<BangumiCandidate[]>([])
   const [discoverLoading, setDiscoverLoading] = useState(false)
@@ -261,9 +268,7 @@ export function AnimeTab({
                 }}
               >
                 <span>{t.label}</span>
-                {(t.id === 'airing' || t.id === 'backlog') && (
-                  <span className="opacity-70">{tabCounts[t.id]}</span>
-                )}
+                <span className="opacity-70">{tabCounts[t.id]}</span>
               </button>
             )
           })}
@@ -285,8 +290,30 @@ export function AnimeTab({
 
       {/* 列表 */}
       {filteredList.length === 0 ? (
-        <div className="card p-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-          暂无条目
+        <div className="card p-6 text-center space-y-3">
+          <div className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            暂无条目
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void openCalendar()}
+              className="h-9 px-3.5 rounded-xl text-xs font-semibold text-white btn-press"
+              style={{ background: 'var(--anime)' }}
+            >
+              本季新番
+            </button>
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="h-9 px-3.5 rounded-xl text-xs font-semibold btn-press"
+                style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+              >
+                绑定 Bangumi
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -347,21 +374,21 @@ export function AnimeTab({
                         style={{ width: `${ratio}%`, background: 'var(--anime)' }}
                       />
                     </div>
-                    <div className="flex items-center gap-1.5 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <button
                         type="button"
                         onClick={() => void handleWatch(item)}
-                        className="h-7 px-3 rounded-lg text-xs font-semibold text-white flex items-center gap-1 btn-press"
+                        className="h-9 px-3.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1 btn-press"
                         style={{ background: 'var(--anime)' }}
                       >
-                        <Play size={11} fill="currentColor" />
+                        <Play size={12} fill="currentColor" />
                         看番
                       </button>
                       {item.watchedEp < item.totalEp && (
                         <button
                           type="button"
                           onClick={() => void onWatchPlusOne(item.id)}
-                          className="h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-0.5 btn-press"
+                          className="h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-0.5 btn-press"
                           style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
                         >
                           <Plus size={12} />1 集
@@ -371,20 +398,43 @@ export function AnimeTab({
                         <button
                           type="button"
                           onClick={() => void onToggleMode(item)}
-                          className="h-7 px-2 rounded-lg text-[11px] font-semibold btn-press"
+                          className="h-9 px-2.5 rounded-xl text-[11px] font-semibold btn-press"
                           style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
                         >
                           {item.mode === 'airing' ? '转补番' : '转连载'}
                         </button>
                       )}
+                      {onUpdateAnime && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingAnime(item)}
+                          className="h-9 px-2.5 rounded-xl text-[11px] font-semibold btn-press"
+                          style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+                        >
+                          管理
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => void onDeleteAnime(item.id)}
-                        className="h-7 px-2 rounded-lg ml-auto"
-                        style={{ color: 'var(--text-muted)' }}
+                        onClick={() => {
+                          if (confirmDeleteId === item.id) {
+                            setConfirmDeleteId(null)
+                            void onDeleteAnime(item.id)
+                          } else {
+                            setConfirmDeleteId(item.id)
+                            window.setTimeout(() => {
+                              setConfirmDeleteId((cur) => (cur === item.id ? null : cur))
+                            }, 3000)
+                          }
+                        }}
+                        className="h-9 px-2.5 rounded-xl ml-auto text-[11px] font-semibold btn-press"
+                        style={{
+                          background: confirmDeleteId === item.id ? 'var(--urgent-soft)' : 'transparent',
+                          color: confirmDeleteId === item.id ? 'var(--urgent)' : 'var(--text-muted)'
+                        }}
                         aria-label="删除"
                       >
-                        <Trash2 size={13} />
+                        {confirmDeleteId === item.id ? '再点确认' : <Trash2 size={14} />}
                       </button>
                     </div>
                   </div>
@@ -406,6 +456,113 @@ export function AnimeTab({
               加载更多（剩余 {remainingCount} 部）
             </button>
           )}
+        </div>
+      )}
+
+      {/* 番剧状态与排期管理弹窗 */}
+      {editingAnime && onUpdateAnime && (
+        <div
+          className="fixed inset-0 z-[65] flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+          onClick={() => setEditingAnime(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-[24px] p-4 pt-2.5 space-y-3 safe-bottom text-xs"
+            style={{ background: 'var(--surface)', color: 'var(--text)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full mx-auto" style={{ background: 'var(--border-strong)' }} />
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-bold truncate">{editingAnime.title}</h3>
+              <button
+                type="button"
+                onClick={() => setEditingAnime(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {([
+                ['watching', '在看'],
+                ['wish', '想看'],
+                ['on_hold', '搁置'],
+                ['completed', '看过']
+              ] as [AnimeCollectionStatus, string][]).map(([st, label]) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={async () => {
+                    await onUpdateAnime(editingAnime.id, { collectionStatus: st })
+                    setEditingAnime({ ...editingAnime, collectionStatus: st })
+                    onToast(`已移至「${label}」`)
+                  }}
+                  className="h-9 px-3 rounded-xl font-semibold btn-press"
+                  style={{
+                    background: editingAnime.collectionStatus === st ? 'var(--anime)' : 'var(--surface-subtle)',
+                    color: editingAnime.collectionStatus === st ? '#fff' : 'var(--text-sub)'
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {WEEKDAY_NAMES.map((w, idx) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => {
+                    void onUpdateAnime(editingAnime.id, { weekday: idx })
+                    setEditingAnime({ ...editingAnime, weekday: idx })
+                  }}
+                  className="h-8 px-2.5 rounded-lg font-semibold btn-press"
+                  style={{
+                    background: editingAnime.weekday === idx ? 'var(--anime-soft)' : 'var(--surface-subtle)',
+                    color: editingAnime.weekday === idx ? 'var(--anime)' : 'var(--text-sub)'
+                  }}
+                >
+                  {w}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span style={{ color: 'var(--text-sub)' }}>开播</span>
+                <MobileTimePickerButton
+                  value={/^\d{2}:\d{2}$/.test(editingAnime.airTime) ? editingAnime.airTime : '23:00'}
+                  title="开播时间"
+                  onChange={(v) => {
+                    void onUpdateAnime(editingAnime.id, { airTime: v })
+                    setEditingAnime({ ...editingAnime, airTime: v })
+                  }}
+                  className="h-9 px-3 rounded-xl"
+                />
+              </div>
+              <div className="flex items-center gap-1">
+                {[0, 30, 60, 120].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      void onUpdateAnime(editingAnime.id, { subOffsetMin: m })
+                      setEditingAnime({ ...editingAnime, subOffsetMin: m })
+                    }}
+                    className="h-8 px-2 rounded-lg font-semibold tabular btn-press"
+                    style={{
+                      background: editingAnime.subOffsetMin === m ? 'var(--accent)' : 'var(--surface-subtle)',
+                      color: editingAnime.subOffsetMin === m ? 'var(--on-accent)' : 'var(--text-sub)'
+                    }}
+                  >
+                    +{m}m
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

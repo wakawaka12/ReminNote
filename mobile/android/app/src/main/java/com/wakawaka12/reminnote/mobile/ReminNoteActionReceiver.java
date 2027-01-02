@@ -53,6 +53,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
             String taskId = intent.getStringExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID);
             if (taskId == null || taskId.isEmpty()) return;
 
+            ReminNoteAlarmScheduler.cancelTaskAlarms(context, taskId);
             ReminNoteStore.removeTaskFromWidgetSnapshot(context, taskId);
             ReminNoteWidgetProvider.refreshAll(context);
             showToast(context, "已标记完成");

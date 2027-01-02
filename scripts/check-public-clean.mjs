@@ -23,6 +23,7 @@ for (let i = 0; i < args.length; i++) {
 }
 
 const FORBIDDEN_GIT_FILE_PATTERNS = [
+  /(^|\/)\.env$/i,
   /(^|\/)\.env\.local$/i,
   /(^|\/)\.env\..*\.local$/i,
   /(^|\/)data\/endpoints\.json$/i,
@@ -53,7 +54,10 @@ const STATIC_TEXT_RULES = [
     regex: /C:\\\\Users\\\\(?!demo\b|example\b|username\b)[A-Za-z0-9._-]+|C:\\Users\\(?!demo\b|example\b|username\b)[A-Za-z0-9._-]+/i
   },
   { name: '个人服务器别名 (my-vps)', regex: /\bmy-vps\b/i },
-  { name: '个人关联项目名 (PhoneBox)', regex: /\bPhoneBox\b/i }
+  { name: '个人关联项目名 (PhoneBox)', regex: /\bPhoneBox\b/i },
+  { name: '疑似 GitHub Token', regex: /\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/ },
+  { name: '疑似 API Key', regex: /\bsk-[A-Za-z0-9_-]{32,}\b/ },
+  { name: '疑似私钥块', regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ }
 ]
 
 // 排除允许出现示例或自身校验正则的文件

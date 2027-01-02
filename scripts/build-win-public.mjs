@@ -86,6 +86,13 @@ try {
   ])
 
   if (existsSync(zipPath)) rmSync(zipPath, { force: true })
+  // 随包附带 GPLv3 原文及素材声明，满足开源许可合规要求
+  for (const docName of ['LICENSE', 'ASSETS-LICENSE.md', 'NOTICE.md']) {
+    const srcDoc = join(ROOT, docName)
+    if (existsSync(srcDoc)) {
+      cpSync(srcDoc, join(UNPACKED_DIR, docName), { force: true })
+    }
+  }
   run('powershell', [
     '-NoProfile',
     '-Command',

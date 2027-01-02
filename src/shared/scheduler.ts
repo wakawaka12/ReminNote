@@ -109,6 +109,22 @@ export function computeRollingRepeatSpawns(
     if (latestDate >= horizonDate) continue
 
     let cursor = getNextRepeatWorkDate(latestDate, template.repeatRule)
+    // 若最后一条记录距今超过数月/数年，直接跳转到 todayWorkDate 附近，避免 400 次循环上限导致停摆
+    if (cursor && cursor < todayWorkDate) {
+      if (template.repeatRule === 'daily') {
+        cursor = todayWorkDate
+      } else if (template.repeatRule === 'weekday') {
+        const d = dayjs(todayWorkDate)
+        cursor = d.day() === 6 ? shiftWorkDate(todayWorkDate, 2) : d.day() === 0 ? shiftWorkDate(todayWorkDate, 1) : todayWorkDate
+      } else if (template.repeatRule === 'weekly') {
+        const diffDays = dayjs(todayWorkDate).diff(dayjs(cursor), 'day')
+        const weeksToSkip = Math.floor(diffDays / 7)
+        if (weeksToSkip > 0) cursor = shiftWorkDate(cursor, weeksToSkip * 7)
+        while (cursor && cursor < todayWorkDate) {
+          cursor = getNextRepeatWorkDate(cursor, 'weekly')
+        }
+      }
+    }
     let guard = 0
     while (cursor && cursor <= horizonDate && guard < 400) {
       guard += 1

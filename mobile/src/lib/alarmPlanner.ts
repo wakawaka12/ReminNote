@@ -11,7 +11,8 @@ function stableHashId(key: string): number {
     hash ^= key.charCodeAt(i)
     hash = Math.imul(hash, 16777619)
   }
-  return Math.abs(hash) % 2_000_000_000 + 100
+  // 严格限制在 100..199_999_999，确保 Android 通知按钮 id * 10 + 3 永不溢出 32 位 int
+  return (Math.abs(hash) % 199_999_900) + 100
 }
 
 function deferPastQuietHours(
@@ -131,14 +132,13 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
   const urgentTodayAllDay = todayAllDay.filter((t) => t.urgent)
   const urgentStepHours = allDayIntervalHours > 0 ? allDayIntervalHours : 3
   for (const task of urgentTodayAllDay) {
-    const startHour = Math.max(now.getHours() + 1, 9)
+    // 深夜（>= 22 点）避免 24/27/30 滚动到凌晨 00:00/03:00/06:00 连环轰炸
+    const baseTime =
+      now.getHours() >= 22
+        ? dayjs(now).add(1, 'day').hour(9).minute(0).second(0).millisecond(0)
+        : dayjs(now).hour(Math.max(now.getHours() + 1, 9)).minute(0).second(0).millisecond(0)
     for (let i = 0; i < 3; i++) {
-      const target = dayjs(now)
-        .hour(startHour + i * urgentStepHours)
-        .minute(0)
-        .second(0)
-        .millisecond(0)
-        .valueOf()
+      const target = baseTime.add(i * urgentStepHours, 'hour').valueOf()
       if (target <= nowMs + 30_000 || target > horizonMs) continue
       alarms.push({
         id: stableHashId(`allday-urgent:${task.id}:${target}`),
@@ -245,7 +245,8 @@ export function buildUpcomingAlarms(input: AlarmPlanInput): NativeAlarmPayload[]
 export function buildWidgetSnapshot(
   tasks: TaskItem[],
   now: Date,
-  dayBoundaryHour: number
+  dayBoundaryHour: number,
+  anime: AnimeItem[] = []
 ): WidgetSnapshot {
   const workDate = getWorkDate(now, dayBoundaryHour)
   const todayOpen = tasks
@@ -256,10 +257,33 @@ export function buildWidgetSnapshot(
       return (a.startTime ?? '99:99').localeCompare(b.startTime ?? '99:99')
     })
 
+  // 混排今日即将更新的追番条目（最多 2 条），让核心功能在小组件一眼可见
+  const nowMs = now.getTime()
+  const endOfTodayMs = nowMs + 24 * 3_600_000
+  const todayAnimeItems = anime
+    .filter((a) => a.collectionStatus === 'watching' && a.mode === 'airing')
+    .map((a) => {
+      const ts = getNextSubReadyTimestamp(a, now)
+      return ts && ts <= endOfTodayMs ? { a, ts } : null
+    })
+    .filter((x): x is { a: AnimeItem; ts: number } => x !== null)
+    .sort((x, y) => x.ts - y.ts)
+    .slice(0, 2)
+    .map(({ a, ts }) => ({
+      id: `anime::${a.id}`,
+      title: `追番 · ${a.title}`,
+      timeLabel: dayjs(ts).format('HH:mm'),
+      urgent: false,
+      isAllDay: false,
+      isAnime: true
+    }))
+
   const overdueCount = tasks.filter((t) => t.status === 'open' && t.workDate < workDate).length
 
-  let nextHint = todayOpen.length === 0 ? '今日已轻松完成' : ''
-  if (todayOpen.length > 0) {
+  let nextHint = todayOpen.length === 0 && todayAnimeItems.length === 0 ? '今日已轻松完成' : ''
+  if (todayAnimeItems.length > 0) {
+    nextHint = `${todayAnimeItems[0].timeLabel} ${todayAnimeItems[0].title}`
+  } else if (todayOpen.length > 0) {
     const timed = todayOpen.find((t) => t.kind !== 'anytime' && t.startTime)
     if (timed) {
       nextHint = `下一条：${timed.startTime} ${timed.title}`
@@ -271,23 +295,26 @@ export function buildWidgetSnapshot(
     nextHint = nextHint ? `${nextHint}（另 ${overdueCount} 项逾期）` : `${overdueCount} 项逾期未完`
   }
 
+  const taskRows = todayOpen.slice(0, Math.max(0, 8 - todayAnimeItems.length)).map((t) => ({
+    id: t.id,
+    title: t.title,
+    timeLabel:
+      t.kind === 'anytime'
+        ? '全天'
+        : t.kind === 'range' && t.endTime
+          ? `${t.startTime}–${t.endTime}`
+          : t.startTime ?? '全天',
+    urgent: t.urgent,
+    isAllDay: t.kind === 'anytime',
+    isAnime: false
+  }))
+
   return {
     workDate,
     dateLabel: formatWorkDateLabel(workDate),
-    openCount: todayOpen.length,
+    openCount: todayOpen.length + todayAnimeItems.length,
     nextHint,
-    tasks: todayOpen.slice(0, 8).map((t) => ({
-      id: t.id,
-      title: t.title,
-      timeLabel:
-        t.kind === 'anytime'
-          ? '全天'
-          : t.kind === 'range' && t.endTime
-            ? `${t.startTime}–${t.endTime}`
-            : t.startTime ?? '全天',
-      urgent: t.urgent,
-      isAllDay: t.kind === 'anytime'
-    })),
+    tasks: [...todayAnimeItems, ...taskRows],
     updatedAt: now.getTime()
   }
 }

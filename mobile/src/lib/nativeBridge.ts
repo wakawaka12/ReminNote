@@ -21,6 +21,7 @@ export type WidgetTaskItem = {
   timeLabel: string
   urgent: boolean
   isAllDay: boolean
+  isAnime?: boolean
 }
 
 export type WidgetSnapshot = {
@@ -56,6 +57,7 @@ export type NativeHttpResponse = {
   text?: string
   bodyBase64?: string
   contentType?: string
+  etag?: string
 }
 
 export type PendingNativeAction = {
@@ -90,6 +92,8 @@ interface ReminNoteNativePlugin {
     syncConfigJson: string
   }): Promise<{ ok: boolean }>
   drainPendingNativeActions(): Promise<{ actionsJson: string }>
+  peekPendingNativeActions(): Promise<{ actionsJson: string }>
+  ackPendingNativeActions(opts: { count: number }): Promise<{ ok: boolean }>
   consumePendingShare(): Promise<PendingSharePayload & { hasShare: boolean }>
   consumeOpenCaptureFlag(): Promise<{ openCapture: boolean }>
   getPermissionHealth(): Promise<PermissionHealth>
@@ -126,6 +130,27 @@ export async function syncNativeState(
     })
   } catch (err) {
     console.warn('[ReminNoteNative] syncNativeState failed:', err)
+  }
+}
+
+export async function peekPendingNativeActions(): Promise<PendingNativeAction[]> {
+  if (!isAndroidNative()) return []
+  try {
+    const res = await NativePlugin.peekPendingNativeActions()
+    if (!res?.actionsJson) return []
+    const parsed = JSON.parse(res.actionsJson)
+    return Array.isArray(parsed) ? (parsed as PendingNativeAction[]) : []
+  } catch {
+    return []
+  }
+}
+
+export async function ackPendingNativeActions(count: number): Promise<void> {
+  if (!isAndroidNative() || count <= 0) return
+  try {
+    await NativePlugin.ackPendingNativeActions({ count })
+  } catch {
+    // 忽略确认异常，下次启动幂等重放
   }
 }
 
@@ -264,7 +289,13 @@ export async function nativeHttpRequest(req: NativeHttpRequest): Promise<NativeH
       for (const b of buf) bin += String.fromCharCode(b)
       return { status: res.status, ok: res.ok, bodyBase64: btoa(bin), contentType }
     }
-    return { status: res.status, ok: res.ok, text: await res.text(), contentType }
+    return {
+      status: res.status,
+      ok: res.ok,
+      text: await res.text(),
+      contentType,
+      etag: res.headers.get('etag') || undefined
+    }
   } finally {
     clearTimeout(timer)
   }

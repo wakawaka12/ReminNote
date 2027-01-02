@@ -1,16 +1,47 @@
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import dayjs from 'dayjs'
 import type { NoteItem } from '../shared/types'
 import type { DataPaths } from './paths'
 
 const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
+const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
+
+function isValidImageBuffer(buf: Buffer): boolean {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return true
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return true
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return true
+  }
+  if (
+    buf.length >= 6 &&
+    (buf.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+      buf.subarray(0, 6).toString('ascii') === 'GIF89a')
+  ) {
+    return true
+  }
+  return false
+}
 
 /**
  * 将剪贴板 PNG Buffer 保存至 data/attachments/，返回纯文件名。
  */
 export function saveAttachmentPng(attachmentsDir: string, pngBuffer: Buffer): string {
+  if (pngBuffer.length === 0 || pngBuffer.length > MAX_ATTACHMENT_BYTES) {
+    throw new Error('图片大小超出限制（上限 15 MB）')
+  }
+  if (!isValidImageBuffer(pngBuffer)) {
+    throw new Error('无效的图片文件格式')
+  }
   const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}.png`
   writeFileSync(join(attachmentsDir, fileName), pngBuffer)
   return fileName
@@ -23,10 +54,18 @@ export function saveAttachmentFromFile(attachmentsDir: string, srcFilePath: stri
   if (!existsSync(srcFilePath)) {
     throw new Error('所选图片文件不存在')
   }
+  const st = statSync(srcFilePath)
+  if (st.size === 0 || st.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error('图片大小超出限制（上限 15 MB）')
+  }
+  const buf = readFileSync(srcFilePath)
+  if (!isValidImageBuffer(buf)) {
+    throw new Error('仅支持有效的 PNG / JPEG / WEBP / GIF 图片')
+  }
   const rawExt = extname(srcFilePath).toLowerCase()
   const safeExt = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : '.png'
   const fileName = `${Date.now()}-${randomBytes(3).toString('hex')}${safeExt}`
-  copyFileSync(srcFilePath, join(attachmentsDir, fileName))
+  writeFileSync(join(attachmentsDir, fileName), buf)
   return fileName
 }
 

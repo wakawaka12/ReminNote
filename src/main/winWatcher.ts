@@ -141,6 +141,9 @@ export class WinForegroundWatcher {
     child.stdout?.setEncoding('utf8')
     child.stdout?.on('data', (chunk: string) => {
       this.stdoutBuf += chunk
+      if (this.stdoutBuf.length > 65536) {
+        this.stdoutBuf = this.stdoutBuf.slice(-4096)
+      }
       let idx: number
       while ((idx = this.stdoutBuf.indexOf('\n')) >= 0) {
         const line = this.stdoutBuf.slice(0, idx).trim()

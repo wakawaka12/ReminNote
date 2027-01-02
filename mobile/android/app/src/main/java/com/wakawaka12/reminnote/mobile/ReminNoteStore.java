@@ -2,9 +2,20 @@ package com.wakawaka12.reminnote.mobile;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 public final class ReminNoteStore {
     private static final String PREFS = "reminnote_native";
@@ -13,6 +24,8 @@ public final class ReminNoteStore {
     private static final String KEY_WIDGET = "widget_json";
     private static final String KEY_SYNC = "sync_config_json";
     private static final String KEY_PENDING_ACTIONS = "pending_actions_json";
+    private static final String KEYSTORE_ALIAS = "reminnote_sync_aes_key";
+    private static final String ENC_PREFIX = "enc:";
 
     public static volatile JSONObject pendingShare = null;
     public static volatile boolean openCaptureFlag = false;
@@ -21,6 +34,60 @@ public final class ReminNoteStore {
 
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static SecretKey getOrCreateKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(KEYSTORE_ALIAS)) {
+            return (SecretKey) ks.getKey(KEYSTORE_ALIAS, null);
+        }
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+                KEYSTORE_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build();
+        kg.init(spec);
+        return kg.generateKey();
+    }
+
+    private static String encrypt(String plain) {
+        if (plain == null || plain.isEmpty()) return "";
+        try {
+            SecretKey key = getOrCreateKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            byte[] iv = cipher.getIV();
+            byte[] ct = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+            byte[] combined = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(ct, 0, combined, iv.length, ct.length);
+            return ENC_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP);
+        } catch (Exception ignored) {
+            return plain;
+        }
+    }
+
+    private static String decrypt(String stored) {
+        if (stored == null || stored.isEmpty()) return "{}";
+        if (!stored.startsWith(ENC_PREFIX)) return stored;
+        try {
+            byte[] combined = Base64.decode(stored.substring(ENC_PREFIX.length()), Base64.NO_WRAP);
+            if (combined.length < 13) return "{}";
+            byte[] iv = new byte[12];
+            byte[] ct = new byte[combined.length - 12];
+            System.arraycopy(combined, 0, iv, 0, 12);
+            System.arraycopy(combined, 12, ct, 0, ct.length);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, iv));
+            return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+            return "{}";
+        }
     }
 
     public static void saveAlarmsJson(Context ctx, String json) {
@@ -43,6 +110,15 @@ public final class ReminNoteStore {
         }
     }
 
+    public static synchronized void trackScheduledAlarmId(Context ctx, int id) {
+        JSONArray ids = getScheduledAlarmIds(ctx);
+        for (int i = 0; i < ids.length(); i++) {
+            if (ids.optInt(i, -1) == id) return;
+        }
+        ids.put(id);
+        saveScheduledAlarmIds(ctx, ids);
+    }
+
     public static void saveWidgetJson(Context ctx, String json) {
         prefs(ctx).edit().putString(KEY_WIDGET, json == null ? "{}" : json).apply();
     }
@@ -52,12 +128,12 @@ public final class ReminNoteStore {
     }
 
     public static void saveSyncConfigJson(Context ctx, String json) {
-        prefs(ctx).edit().putString(KEY_SYNC, json == null ? "{}" : json).apply();
+        prefs(ctx).edit().putString(KEY_SYNC, encrypt(json == null ? "{}" : json)).apply();
     }
 
     public static JSONObject getSyncConfig(Context ctx) {
         try {
-            return new JSONObject(prefs(ctx).getString(KEY_SYNC, "{}"));
+            return new JSONObject(decrypt(prefs(ctx).getString(KEY_SYNC, "{}")));
         } catch (Exception e) {
             return new JSONObject();
         }
@@ -68,6 +144,23 @@ public final class ReminNoteStore {
             JSONArray arr = new JSONArray(prefs(ctx).getString(KEY_PENDING_ACTIONS, "[]"));
             arr.put(action);
             prefs(ctx).edit().putString(KEY_PENDING_ACTIONS, arr.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static synchronized String peekPendingActionsJson(Context ctx) {
+        return prefs(ctx).getString(KEY_PENDING_ACTIONS, "[]");
+    }
+
+    public static synchronized void ackPendingActions(Context ctx, int count) {
+        if (count <= 0) return;
+        try {
+            JSONArray arr = new JSONArray(prefs(ctx).getString(KEY_PENDING_ACTIONS, "[]"));
+            JSONArray rest = new JSONArray();
+            for (int i = count; i < arr.length(); i++) {
+                rest.put(arr.get(i));
+            }
+            prefs(ctx).edit().putString(KEY_PENDING_ACTIONS, rest.toString()).apply();
         } catch (Exception ignored) {
         }
     }

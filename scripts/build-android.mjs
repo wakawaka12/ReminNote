@@ -109,6 +109,10 @@ function buildOneVariant(variant, version, versionCode, coexist, env) {
   const isPublic = variant === 'public'
   console.log(`\n=== Building Android [${variant}] v${version} (${versionCode}) ===`)
 
+  if (isPublic && !existsSync(join(ANDROID_DIR, 'keystore.properties'))) {
+    throw new Error('缺少 mobile/android/keystore.properties，已禁止公开打包静默生成未签名 APK')
+  }
+
   run('npm', ['run', isPublic ? 'build:public' : 'build:personal'], MOBILE_DIR, env)
   run('npx', ['cap', 'sync', 'android'], MOBILE_DIR, env)
 

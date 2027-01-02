@@ -37,6 +37,11 @@ export function SparksTab({
     return activeNotes.find((n) => n.createdAt <= dayAgo) ?? null
   }, [activeNotes])
 
+  const visibleActiveNotes = useMemo(
+    () => (revisitNote ? activeNotes.filter((n) => n.id !== revisitNote.id) : activeNotes),
+    [activeNotes, revisitNote]
+  )
+
   return (
     <div className="px-4 pt-3 pb-24 space-y-3.5 max-w-lg mx-auto">
       <div>
@@ -62,8 +67,8 @@ export function SparksTab({
             <button
               type="button"
               onClick={() => void onPromoteToTask(revisitNote)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-              style={{ background: 'var(--accent)' }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               转为日程
             </button>
@@ -85,7 +90,7 @@ export function SparksTab({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {activeNotes.map((note) => (
+          {visibleActiveNotes.map((note) => (
             <div key={note.id} className="card p-3.5 space-y-2.5">
               <div className="flex gap-3">
                 <div className="flex-1 min-w-0 space-y-1.5">

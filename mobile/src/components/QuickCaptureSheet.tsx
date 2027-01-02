@@ -256,8 +256,11 @@ export function QuickCaptureSheet({
             type="button"
             disabled={busy || (!text.trim() && !imagePath)}
             onClick={() => void handleSubmit()}
-            className="h-10 px-5 rounded-xl text-sm font-semibold text-white disabled:opacity-40 btn-press"
-            style={{ background: mode === 'task' ? 'var(--accent)' : 'var(--spark)' }}
+            className="h-10 px-5 rounded-xl text-sm font-semibold disabled:opacity-40 btn-press"
+            style={{
+              background: mode === 'task' ? 'var(--accent)' : 'var(--spark)',
+              color: mode === 'task' ? 'var(--on-accent)' : '#fff'
+            }}
           >
             {busy ? '保存中' : mode === 'task' ? '添加计划' : '存灵感'}
           </button>

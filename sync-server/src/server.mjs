@@ -6,11 +6,34 @@ import { SyncStore, isSafeAttachmentFileName, openSqlite } from './store.mjs'
 
 const MAX_JSON_BYTES = 16 * 1024 * 1024
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024
+const MAX_SYNC_ENTITIES = 5000
+const RATE_LIMIT_WINDOW_MS = 60_000
+const RATE_LIMIT_MAX_REQ = 180
 const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': process.env.SYNC_CORS_ORIGIN || '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Max-Age': '86400'
+}
+const ipHits = new Map()
+
+function checkRateLimit(req) {
+  const now = Date.now()
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+    .split(',')[0]
+    .trim()
+  const entry = ipHits.get(ip)
+  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    ipHits.set(ip, { windowStart: now, count: 1 })
+    return true
+  }
+  entry.count += 1
+  if (ipHits.size > 2000) {
+    for (const [k, v] of ipHits) {
+      if (now - v.windowStart >= RATE_LIMIT_WINDOW_MS) ipHits.delete(k)
+    }
+  }
+  return entry.count <= RATE_LIMIT_MAX_REQ
 }
 
 function verifyToken(authHeader, expectedToken) {
@@ -52,24 +75,27 @@ function readRawBody(req, maxBytes) {
   })
 }
 
-function detectImageMime(buf, fileName) {
+function detectImageMime(buf) {
   if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
     return 'image/png'
   }
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
     return 'image/jpeg'
   }
-  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
     return 'image/webp'
   }
-  if (buf.length >= 6 && (buf.subarray(0, 6).toString('ascii') === 'GIF87a' || buf.subarray(0, 6).toString('ascii') === 'GIF89a')) {
+  if (
+    buf.length >= 6 &&
+    (buf.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+      buf.subarray(0, 6).toString('ascii') === 'GIF89a')
+  ) {
     return 'image/gif'
   }
-  const lower = fileName.toLowerCase()
-  if (lower.endsWith('.png')) return 'image/png'
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
-  if (lower.endsWith('.webp')) return 'image/webp'
-  if (lower.endsWith('.gif')) return 'image/gif'
   return null
 }
 
@@ -113,6 +139,11 @@ export async function createSyncServer(options = {}) {
         return
       }
 
+      if (!checkRateLimit(req)) {
+        sendJson(res, 429, { ok: false, error: 'Too many requests' })
+        return
+      }
+
       if (!verifyToken(req.headers.authorization, token)) {
         sendJson(res, 401, { ok: false, error: 'Unauthorized' })
         return
@@ -121,6 +152,17 @@ export async function createSyncServer(options = {}) {
       if (req.method === 'POST' && pathname === '/api/sync') {
         const raw = await readRawBody(req, MAX_JSON_BYTES)
         const payload = JSON.parse(raw.toString('utf8') || '{}')
+        const ch = payload?.changes || {}
+        const totalItems =
+          (Array.isArray(ch.tasks) ? ch.tasks.length : 0) +
+          (Array.isArray(ch.notes) ? ch.notes.length : 0) +
+          (Array.isArray(ch.anime) ? ch.anime.length : 0) +
+          (Array.isArray(ch.tombstones) ? ch.tombstones.length : 0) +
+          (Array.isArray(ch.settings) ? ch.settings.length : 0)
+        if (totalItems > MAX_SYNC_ENTITIES) {
+          sendJson(res, 413, { ok: false, error: 'Too many sync entities in single request' })
+          return
+        }
         const result = store.applySync(payload, Date.now())
 
         const presentSet = new Set(
@@ -189,10 +231,15 @@ export async function createSyncServer(options = {}) {
             return
           }
           const buf = readFileSync(targetPath)
-          const mime = detectImageMime(buf, fileName) || 'application/octet-stream'
+          const mime = detectImageMime(buf)
+          if (!mime) {
+            sendJson(res, 400, { ok: false, error: 'Invalid stored image' })
+            return
+          }
           res.writeHead(200, {
             ...CORS_HEADERS,
             'Content-Type': mime,
+            'X-Content-Type-Options': 'nosniff',
             'Content-Length': buf.length,
             'Cache-Control': 'private, max-age=31536000, immutable'
           })

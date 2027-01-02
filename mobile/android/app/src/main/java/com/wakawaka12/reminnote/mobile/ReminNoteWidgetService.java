@@ -69,6 +69,7 @@ public class ReminNoteWidgetService extends RemoteViewsService {
             String title = item.optString("title", "");
             String timeLabel = item.optString("timeLabel", "全天");
             boolean urgent = item.optBoolean("urgent", false);
+            boolean isAnime = item.optBoolean("isAnime", false);
 
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_reminnote_item);
             rv.setTextViewText(R.id.widget_item_title, title);
@@ -82,14 +83,17 @@ public class ReminNoteWidgetService extends RemoteViewsService {
                     R.id.widget_item_time,
                     ContextCompat.getColor(ctx, urgent ? R.color.widget_urgent : R.color.widget_text_secondary)
             );
+            rv.setViewVisibility(R.id.widget_item_check, isAnime ? android.view.View.GONE : android.view.View.VISIBLE);
             rv.setImageViewResource(
                     R.id.widget_item_check,
                     urgent ? R.drawable.widget_check_ring_urgent : R.drawable.widget_check_ring
             );
 
-            Intent fillIn = new Intent();
-            fillIn.putExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID, taskId);
-            rv.setOnClickFillInIntent(R.id.widget_item_check, fillIn);
+            if (!isAnime) {
+                Intent fillIn = new Intent();
+                fillIn.putExtra(ReminNoteAlarmScheduler.EXTRA_TASK_ID, taskId);
+                rv.setOnClickFillInIntent(R.id.widget_item_check, fillIn);
+            }
             return rv;
         }
 

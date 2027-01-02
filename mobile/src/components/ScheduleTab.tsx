@@ -17,7 +17,8 @@ import {
   formatWorkDateLabel,
   shiftWorkDate
 } from '@shared/date'
-import type { TaskItem } from '@shared/types'
+import { computeSubReadySlot, getNextSubReadyTimestamp } from '@shared/anime'
+import type { AnimeItem, TaskItem } from '@shared/types'
 import { MobileDatePickerButton } from './MobilePickers'
 import { AttachmentThumb } from './AttachmentThumb'
 
@@ -26,6 +27,8 @@ type Props = {
   selectedDate: string
   dayBoundaryHour: number
   tasks: TaskItem[]
+  anime?: AnimeItem[]
+  onOpenAnimeTab?: () => void
   syncing: boolean
   lastSyncAt: number | null
   lastSyncError: string | null
@@ -46,6 +49,8 @@ export function ScheduleTab({
   selectedDate,
   dayBoundaryHour,
   tasks,
+  anime = [],
+  onOpenAnimeTab,
   syncing,
   lastSyncAt,
   lastSyncError,
@@ -118,6 +123,18 @@ export function ScheduleTab({
 
   const openCount = dayTasks.filter((t) => t.status === 'open').length
   const doneCount = dayTasks.filter((t) => t.status === 'done').length
+  const todayAnime = useMemo(() => {
+    const now = new Date()
+    const limit = now.getTime() + 24 * 3_600_000
+    return anime
+      .filter((a) => a.collectionStatus === 'watching' && a.mode === 'airing')
+      .map((a) => {
+        const ts = getNextSubReadyTimestamp(a, now)
+        return ts && ts <= limit ? { a, ts } : null
+      })
+      .filter((x): x is { a: AnimeItem; ts: number } => x !== null)
+      .sort((x, y) => x.ts - y.ts)
+  }, [anime])
 
   return (
     <div className="px-4 pt-3 pb-24 space-y-3.5 max-w-lg mx-auto">
@@ -152,6 +169,24 @@ export function ScheduleTab({
           </button>
         )}
       </div>
+
+      {/* 今日新番快捷条（追番为核心主线） */}
+      {todayAnime.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onOpenAnimeTab?.()}
+          className="w-full card px-3.5 py-2.5 flex items-center justify-between gap-2 text-left btn-press"
+          style={{ borderLeft: '3.5px solid var(--anime)' }}
+        >
+          <span className="text-xs font-semibold truncate">
+            今日新番：{todayAnime[0].a.title}
+            {todayAnime.length > 1 ? ` 等 ${todayAnime.length} 部` : ''}
+          </span>
+          <span className="text-[11px] font-semibold tabular shrink-0" style={{ color: 'var(--anime)' }}>
+            {computeSubReadySlot(todayAnime[0].a.weekday, todayAnime[0].a.airTime, todayAnime[0].a.subOffsetMin).readyTime} ›
+          </span>
+        </button>
+      )}
 
       {/* 周日期选择器 */}
       <div className="card p-3 space-y-2.5">
@@ -217,7 +252,7 @@ export function ScheduleTab({
                     : isToday
                       ? 'var(--accent-soft)'
                       : 'transparent',
-                  color: active ? '#fff' : isToday ? 'var(--accent)' : 'var(--text)'
+                  color: active ? 'var(--on-accent)' : isToday ? 'var(--accent)' : 'var(--text)'
                 }}
               >
                 <span className="text-[11px] opacity-80">{WEEK_SHORT[dj.day()]}</span>
@@ -397,7 +432,7 @@ function TaskCard({
         style={{
           background: done ? 'var(--ok)' : 'transparent',
           border: done ? '2px solid var(--ok)' : task.urgent ? '2px solid var(--urgent)' : '2px solid var(--border-strong)',
-          color: '#fff'
+          color: 'var(--on-accent)'
         }}
         aria-label={done ? '标为未完成' : '标为已完成'}
       >

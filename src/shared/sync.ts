@@ -125,8 +125,18 @@ export function collectReferencedAttachments(
   return Array.from(out)
 }
 
+function isLocalOrLanHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '')
+  if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true
+  const m172 = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h)
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true
+  return false
+}
+
 /**
- * 规范化同步服务地址：去除末尾斜杠并校验为 http/https。
+ * 规范化同步服务地址：公网地址强制 https://，本地回环及局域网地址（如 NAS WebDAV）允许 http://。
  */
 export function normalizeSyncServerUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '')
@@ -134,6 +144,7 @@ export function normalizeSyncServerUrl(raw: string): string {
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return ''
+    if (parsed.protocol === 'http:' && !isLocalOrLanHost(parsed.hostname)) return ''
     return parsed.toString().replace(/\/+$/, '')
   } catch {
     return ''
@@ -473,7 +484,30 @@ export function mergeSyncAnime(
   for (const item of local) consider(item)
   for (const item of remote) consider(item)
 
-  return { merged: Array.from(map.values()), deletedIds: Array.from(deletedIds) }
+  // 二次归并：同一 bgmSubjectId 若离线在双端产生不同 id，保留更新时间更晚（进度更高）的一条
+  const bySubject = new Map<number, AnimeItem>()
+  const noSubject: AnimeItem[] = []
+  for (const item of map.values()) {
+    const sid = item.bgmSubjectId
+    if (typeof sid !== 'number' || !Number.isFinite(sid) || sid <= 0) {
+      noSubject.push(item)
+      continue
+    }
+    const prev = bySubject.get(sid)
+    if (
+      !prev ||
+      item.updatedAt > prev.updatedAt ||
+      (item.updatedAt === prev.updatedAt && item.watchedEp > prev.watchedEp) ||
+      (item.updatedAt === prev.updatedAt && item.watchedEp === prev.watchedEp && item.id > prev.id)
+    ) {
+      if (prev) deletedIds.add(prev.id)
+      bySubject.set(sid, item)
+    } else {
+      deletedIds.add(item.id)
+    }
+  }
+
+  return { merged: [...bySubject.values(), ...noSubject], deletedIds: Array.from(deletedIds) }
 }
 
 /**

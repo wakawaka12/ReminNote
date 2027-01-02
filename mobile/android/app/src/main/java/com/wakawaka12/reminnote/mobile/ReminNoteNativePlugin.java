@@ -32,6 +32,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.MediaType;
@@ -52,6 +54,8 @@ import okhttp3.ResponseBody;
 )
 public class ReminNoteNativePlugin extends Plugin {
     private static final String KAZUMI_PKG = "com.predidit.kazumi";
+    private static final int MAX_HTTP_BODY_BYTES = 16 * 1024 * 1024;
+    private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(4);
     private static final OkHttpClient SHARED_HTTP_CLIENT = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
@@ -82,6 +86,23 @@ public class ReminNoteNativePlugin extends Plugin {
         String actionsJson = ReminNoteStore.drainPendingActionsJson(getContext());
         JSObject ret = new JSObject();
         ret.put("actionsJson", actionsJson);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void peekPendingNativeActions(PluginCall call) {
+        String actionsJson = ReminNoteStore.peekPendingActionsJson(getContext());
+        JSObject ret = new JSObject();
+        ret.put("actionsJson", actionsJson);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void ackPendingNativeActions(PluginCall call) {
+        int count = Math.max(0, call.getInt("count", 0));
+        ReminNoteStore.ackPendingActions(getContext(), count);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
         call.resolve(ret);
     }
 
@@ -364,9 +385,12 @@ public class ReminNoteNativePlugin extends Plugin {
         ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null && !text.isEmpty()) {
             cm.setPrimaryClip(ClipData.newPlainText("ReminNote", text));
-            getActivity().runOnUiThread(() ->
-                    Toast.makeText(getContext(), "已复制", Toast.LENGTH_SHORT).show()
-            );
+            android.app.Activity act = getActivity();
+            if (act != null) {
+                act.runOnUiThread(() ->
+                        Toast.makeText(getContext(), "已复制", Toast.LENGTH_SHORT).show()
+                );
+            }
         }
         JSObject ret = new JSObject();
         ret.put("ok", true);
@@ -387,8 +411,18 @@ public class ReminNoteNativePlugin extends Plugin {
             call.reject("Invalid URL");
             return;
         }
+        try {
+            String host = Uri.parse(url).getHost();
+            if (host == null || host.isEmpty() || "169.254.169.254".equals(host)) {
+                call.reject("Blocked host");
+                return;
+            }
+        } catch (Exception e) {
+            call.reject("Invalid URL");
+            return;
+        }
 
-        new Thread(() -> {
+        HTTP_EXECUTOR.execute(() -> {
             try {
                 OkHttpClient client = SHARED_HTTP_CLIENT.newBuilder()
                         .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
@@ -428,12 +462,25 @@ public class ReminNoteNativePlugin extends Plugin {
                     ret.put("status", resp.code());
                     ret.put("ok", resp.isSuccessful());
                     ret.put("contentType", resp.header("Content-Type", ""));
+                    String etag = resp.header("ETag", "");
+                    if (etag != null && !etag.isEmpty()) {
+                        ret.put("etag", etag);
+                    }
                     ResponseBody respBody = resp.body();
                     if (respBody != null) {
+                        if (respBody.contentLength() > MAX_HTTP_BODY_BYTES) {
+                            call.reject("Response too large");
+                            return;
+                        }
+                        byte[] data = respBody.bytes();
+                        if (data.length > MAX_HTTP_BODY_BYTES) {
+                            call.reject("Response too large");
+                            return;
+                        }
                         if ("base64".equals(responseType)) {
-                            ret.put("bodyBase64", Base64.encodeToString(respBody.bytes(), Base64.NO_WRAP));
+                            ret.put("bodyBase64", Base64.encodeToString(data, Base64.NO_WRAP));
                         } else {
-                            ret.put("text", respBody.string());
+                            ret.put("text", new String(data, java.nio.charset.StandardCharsets.UTF_8));
                         }
                     }
                     call.resolve(ret);
@@ -441,6 +488,6 @@ public class ReminNoteNativePlugin extends Plugin {
             } catch (Exception e) {
                 call.reject(e.getMessage() == null ? "Network error" : e.getMessage());
             }
-        }).start();
+        });
     }
 }

@@ -7,6 +7,7 @@ export const SYNC_ALLOWED_SETTING_KEYS = new Set([
   'quietEnd',
   'allDayReminderIntervalHours',
   'allDayEvePreviewEnabled',
+  'allDayMutedWorkDate',
   'bangumiUsername',
   'bangumiToken',
   'bangumiSyncTypes'
@@ -250,6 +251,27 @@ export class SyncStore {
         server_seq INTEGER NOT NULL
       );
     `)
+    this.ensureColumn('tasks', 'urgent', 'INTEGER NOT NULL DEFAULT 0')
+    this.ensureColumn('tasks', 'image_path', 'TEXT')
+    this.ensureColumn('tasks', 'source_note_id', 'TEXT')
+    this.ensureColumn('tasks', 'completed_at', 'INTEGER')
+    this.ensureColumn('notes', 'url', 'TEXT')
+    this.ensureColumn('notes', 'image_path', 'TEXT')
+    this.ensureColumn('notes', 'archived_md_path', 'TEXT')
+    this.ensureColumn('notes', 'promoted_task_id', 'TEXT')
+    this.ensureColumn('anime_subscriptions', 'poster_url', 'TEXT')
+    this.ensureColumn('anime_subscriptions', 'collection_status', "TEXT NOT NULL DEFAULT 'watching'")
+    this.ensureColumn('anime_subscriptions', 'air_date', "TEXT NOT NULL DEFAULT ''")
+    this.ensureColumn('anime_subscriptions', 'score', 'REAL')
+    this.ensureColumn('anime_subscriptions', 'rank', 'INTEGER')
+    this.ensureColumn('anime_subscriptions', 'user_rate', 'INTEGER')
+    this.ensureColumn('anime_subscriptions', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
+  }
+
+  ensureColumn(table, column, definition) {
+    const rows = this.db.prepare(`PRAGMA table_info(${table})`).all()
+    if (rows.some((r) => String(r.name) === column)) return
+    this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
   }
 
   getCurrentSeq() {
@@ -453,6 +475,33 @@ export class SyncStore {
     const existing = this.db.prepare('SELECT updated_at FROM anime_subscriptions WHERE id = ?').get(item.id)
     if (existing && Number(existing.updated_at) >= updatedAt) return false
 
+    const subjectId =
+      item.bgmSubjectId === null || item.bgmSubjectId === undefined ? null : Number(item.bgmSubjectId)
+    if (subjectId !== null && Number.isFinite(subjectId) && subjectId > 0) {
+      const dupes = this.db
+        .prepare('SELECT id, updated_at, watched_ep FROM anime_subscriptions WHERE bgm_subject_id = ? AND id != ?')
+        .all(subjectId, String(item.id))
+      for (const dup of dupes) {
+        const dupUpdated = Number(dup.updated_at)
+        const dupWatched = Number(dup.watched_ep || 0)
+        const incomingWatched = Number(item.watchedEp ?? 0)
+        if (dupUpdated > updatedAt || (dupUpdated === updatedAt && dupWatched > incomingWatched)) {
+          return false
+        }
+        const delSeq = this.nextSeq()
+        this.db.prepare('DELETE FROM anime_subscriptions WHERE id = ?').run(String(dup.id))
+        this.db
+          .prepare(`
+            INSERT INTO tombstones (entity_type, entity_id, deleted_at, server_seq)
+            VALUES ('anime', ?, ?, ?)
+            ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+              deleted_at = MAX(deleted_at, excluded.deleted_at),
+              server_seq = excluded.server_seq
+          `)
+          .run(String(dup.id), updatedAt, delSeq)
+      }
+    }
+
     const seq = this.nextSeq()
     this.db
       .prepare(`
@@ -653,7 +702,8 @@ export class SyncStore {
       const workDate = String(actionPayload?.workDate || '').trim()
       if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return { ok: false, error: 'invalid workDate' }
       const boundaryRow = this.db.prepare("SELECT value FROM settings WHERE key = 'dayBoundaryHour'").get()
-      const boundaryHour = boundaryRow ? Math.max(0, Math.min(6, Number(boundaryRow.value) || 4)) : 4
+      const parsedBh = boundaryRow && boundaryRow.value !== '' ? Number(boundaryRow.value) : 4
+      const boundaryHour = Number.isFinite(parsedBh) && parsedBh >= 0 && parsedBh <= 6 ? Math.round(parsedBh) : 4
       const mutedUntil = getNextWorkDayStartTimestamp(workDate, boundaryHour)
       const seq = this.nextSeq()
       this.db

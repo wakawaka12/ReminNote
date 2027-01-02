@@ -4,6 +4,16 @@ import type { TaskKind } from './types'
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 /**
+ * 安全解析换日边界小时（保留合法的 0 = 00:00，避免 `Number(0) || 4` 误回退到 4）。
+ */
+export function parseDayBoundaryHour(raw: unknown, fallback = 4): number {
+  if (raw === null || raw === undefined || raw === '') return fallback
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0 || n > 6) return fallback
+  return Math.round(n)
+}
+
+/**
  * 计算当前时间对应的逻辑工作日（支持熬夜换日边界，默认 04:00）。
  * 例如 02:30 在 boundaryHour=4 时仍归属前一天。
  */

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createSyncServer } from '../src/server.mjs'
+import { openSqlite } from '../src/store.mjs'
 
 const TEST_TOKEN = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 const MINI_PNG = Buffer.from(
@@ -220,4 +221,97 @@ test('sync-server end-to-end: auth, sync LWW, tombstone, quick-action, attachmen
   })
   const reviveData = await reviveRes.json()
   assert.equal(reviveData.changes.anime.length, 0)
+})
+
+test('sync-server legacy SQLite schema auto-migrates missing columns', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rn-sync-legacy-'))
+  const dbPath = join(dir, 'sync.sqlite')
+  const legacyDb = await openSqlite(dbPath)
+  legacyDb.exec(`
+    CREATE TABLE tasks (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      work_date TEXT NOT NULL,
+      start_time TEXT,
+      end_time TEXT,
+      repeat_rule TEXT NOT NULL DEFAULT 'none',
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      server_seq INTEGER NOT NULL
+    );
+    CREATE TABLE notes (
+      id TEXT PRIMARY KEY,
+      content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      server_seq INTEGER NOT NULL
+    );
+    CREATE TABLE anime_subscriptions (
+      id TEXT PRIMARY KEY,
+      bgm_subject_id INTEGER,
+      title TEXT NOT NULL,
+      poster_key TEXT NOT NULL DEFAULT 'frieren',
+      mode TEXT NOT NULL DEFAULT 'airing',
+      weekday INTEGER NOT NULL DEFAULT 5,
+      air_time TEXT NOT NULL DEFAULT '23:00',
+      sub_offset_min INTEGER NOT NULL DEFAULT 60,
+      current_ep INTEGER NOT NULL DEFAULT 0,
+      watched_ep INTEGER NOT NULL DEFAULT 0,
+      total_ep INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      server_seq INTEGER NOT NULL
+    );
+  `)
+  legacyDb.close()
+
+  const ctx = await createSyncServer({ dataDir: dir, token: TEST_TOKEN })
+  await new Promise((r) => ctx.server.listen(0, '127.0.0.1', r))
+  const { port } = ctx.server.address()
+  const base = `http://127.0.0.1:${port}`
+  t.after(async () => {
+    await ctx.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  const res = await fetch(`${base}/api/sync`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${TEST_TOKEN}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      deviceId: 'legacy-pc',
+      cursor: 0,
+      changes: {
+        tasks: [
+          {
+            id: 'legacy-t1',
+            title: '迁移验证',
+            kind: 'time',
+            workDate: '2027-01-03',
+            startTime: '10:00',
+            urgent: true,
+            status: 'open',
+            createdAt: 1000,
+            updatedAt: 1000
+          }
+        ],
+        notes: [],
+        anime: [],
+        tombstones: [],
+        settings: [{ key: 'allDayMutedWorkDate', value: '2027-01-03', updatedAt: 1000 }]
+      }
+    })
+  })
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.ok(data.changes.tasks.some((t) => t.id === 'legacy-t1' && t.urgent === true))
+  assert.ok(
+    data.changes.settings.some(
+      (s) => s.key === 'allDayMutedWorkDate' && s.value === '2027-01-03'
+    )
+  )
 })

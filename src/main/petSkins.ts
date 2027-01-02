@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { DEFAULT_PET_HIT_BOX } from '../shared/pet'
 import type {
@@ -57,6 +57,17 @@ export function resolveSafeSkinFilePath(skinDir: string, relFile: string): strin
   const target = resolve(base, relFile)
   if (target !== base && !target.startsWith(base + sep)) {
     return null
+  }
+  if (existsSync(base) && existsSync(target)) {
+    try {
+      const realBase = realpathSync(base)
+      const realTarget = realpathSync(target)
+      if (realTarget !== realBase && !realTarget.startsWith(realBase + sep)) {
+        return null
+      }
+    } catch {
+      return null
+    }
   }
   return target
 }

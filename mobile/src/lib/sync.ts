@@ -114,11 +114,19 @@ async function doWebDavSync(settings: Record<string, string>): Promise<MobileSyn
     })
 
     let remoteDoc: Partial<WebDavSyncDocument> | null = null
+    let remoteEtag: string | null = getRes.etag || null
     if (getRes.status === 401 || getRes.status === 403) {
       return { ok: false, error: 'WebDAV 鉴权失败，请检查账号或应用密码', changed: false, serverTime: null }
     }
     if (getRes.status === 200 && getRes.text?.trim()) {
-      remoteDoc = JSON.parse(getRes.text) as Partial<WebDavSyncDocument>
+      try {
+        remoteDoc = JSON.parse(getRes.text) as Partial<WebDavSyncDocument>
+      } catch {
+        return { ok: false, error: 'WebDAV 返回非 JSON 数据', changed: false, serverTime: null }
+      }
+      if (!remoteDoc || typeof remoteDoc !== 'object' || Array.isArray(remoteDoc)) {
+        return { ok: false, error: 'WebDAV 同步文件格式无效', changed: false, serverTime: null }
+      }
     } else if (getRes.status !== 404 && !getRes.ok) {
       return { ok: false, error: `WebDAV 读取失败 HTTP ${getRes.status}`, changed: false, serverTime: null }
     }
@@ -152,6 +160,7 @@ async function doWebDavSync(settings: Record<string, string>): Promise<MobileSyn
           bodyBase64: b64
         })
         if (upRes.ok) confirmed.add(fileName)
+        else confirmed.delete(fileName)
       } catch {
         confirmed.delete(fileName)
       }
@@ -178,15 +187,49 @@ async function doWebDavSync(settings: Record<string, string>): Promise<MobileSyn
     }
 
     mergedDoc.attachments = Array.from(confirmed).sort()
-    const putRes = await nativeHttpRequest({
+    const putHeaders: Record<string, string> = {
+      Authorization: authHeader,
+      'Content-Type': 'application/json; charset=utf-8'
+    }
+    if (remoteEtag) putHeaders['If-Match'] = remoteEtag
+
+    let putRes = await nativeHttpRequest({
       url: stateUrl,
       method: 'PUT',
-      headers: {
-        Authorization: authHeader,
-        'Content-Type': 'application/json; charset=utf-8'
-      },
+      headers: putHeaders,
       bodyText: JSON.stringify(mergedDoc)
     })
+
+    if (putRes.status === 412) {
+      const retryGet = await nativeHttpRequest({
+        url: stateUrl,
+        method: 'GET',
+        headers: { Authorization: authHeader, Accept: 'application/json' },
+        responseType: 'text'
+      })
+      if (retryGet.status === 200 && retryGet.text?.trim()) {
+        const latestRemote = JSON.parse(retryGet.text) as Partial<WebDavSyncDocument>
+        const remerged = mergeWebDavDocuments(
+          await exportSyncBundleSince(0),
+          Array.from(confirmed),
+          latestRemote,
+          nowMs
+        )
+        await applyRemoteSyncBundle(remerged.mergedDoc.bundle)
+        remerged.mergedDoc.attachments = Array.from(confirmed).sort()
+        const retryHeaders: Record<string, string> = {
+          Authorization: authHeader,
+          'Content-Type': 'application/json; charset=utf-8'
+        }
+        if (retryGet.etag) retryHeaders['If-Match'] = retryGet.etag
+        putRes = await nativeHttpRequest({
+          url: stateUrl,
+          method: 'PUT',
+          headers: retryHeaders,
+          bodyText: JSON.stringify(remerged.mergedDoc)
+        })
+      }
+    }
     if (!putRes.ok) {
       return {
         ok: false,

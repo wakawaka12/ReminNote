@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import dayjs from 'dayjs'
 import type { BackupInfo } from '../shared/types'
@@ -35,13 +35,22 @@ export function runDailyBackup(
   const fileName = `reminnote-${dayjs(now).format('YYYY-MM-DD')}.sqlite`
   const targetPath = join(backupsDir, fileName)
 
-  if (force && existsSync(targetPath)) {
-    unlinkSync(targetPath)
-  }
-
-  if (!existsSync(targetPath)) {
-    const escaped = targetPath.replace(/'/g, "''")
-    db.db.exec(`VACUUM INTO '${escaped}'`)
+  if (force || !existsSync(targetPath)) {
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`
+    try {
+      const escaped = tmpPath.replace(/'/g, "''")
+      db.db.exec(`VACUUM INTO '${escaped}'`)
+      renameSync(tmpPath, targetPath)
+    } catch (err) {
+      if (existsSync(tmpPath)) {
+        try {
+          unlinkSync(tmpPath)
+        } catch {
+          // 忽略临时文件清理失败
+        }
+      }
+      throw err
+    }
   }
 
   const files = listBackupFilesDesc(backupsDir)

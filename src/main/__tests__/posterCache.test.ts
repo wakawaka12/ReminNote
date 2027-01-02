@@ -96,7 +96,7 @@ describe('posterCache', () => {
   })
 
   it('同一 URL 并发请求去重，仅发起一次网络请求', async () => {
-    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
     const fetcher = vi.fn(async () => {
       await new Promise((r) => setTimeout(r, 25))
       return new Response(bytes, {
@@ -117,5 +117,21 @@ describe('posterCache', () => {
     // warmupPosterCache 自动跳过已缓存文件
     await warmupPosterCache(paths.postersDir, [url, null, undefined], 2, fetcher)
     expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('拒绝魔数不符的伪造 image/png 响应', async () => {
+    const fakeFetcher = vi.fn(async () => {
+      return new Response('<html>not png</html>', {
+        status: 200,
+        headers: { 'content-type': 'image/png' }
+      })
+    }) as unknown as typeof fetch
+
+    const res = await getOrFetchPoster(
+      paths.postersDir,
+      'https://lain.bgm.tv/pic/cover/m/fake.png',
+      fakeFetcher
+    )
+    expect(res).toBeNull()
   })
 })

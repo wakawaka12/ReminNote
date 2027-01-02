@@ -1,8 +1,72 @@
 import { createHash } from 'node:crypto'
-import { existsSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildPosterCandidateUrls, normalizePosterUrl } from '../shared/anime'
 import { getEndpointHostname, getPublicEndpoints } from '../shared/endpoints'
+
+const MAX_POSTER_BYTES = 10 * 1024 * 1024
+
+function detectPosterMagic(buf: Buffer): { ext: string; mime: string } | null {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { ext: '.png', mime: 'image/png' }
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: '.jpg', mime: 'image/jpeg' }
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: '.webp', mime: 'image/webp' }
+  }
+  if (
+    buf.length >= 6 &&
+    (buf.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+      buf.subarray(0, 6).toString('ascii') === 'GIF89a')
+  ) {
+    return { ext: '.gif', mime: 'image/gif' }
+  }
+  return null
+}
+
+/**
+ * 轻量 LRU 封面缓存裁剪（防止长期使用无限膨胀）。
+ */
+export function prunePosterCache(
+  postersDir: string,
+  maxFiles = 600,
+  maxBytes = 150 * 1024 * 1024
+): void {
+  if (!existsSync(postersDir)) return
+  const entries: { path: string; size: number; mtimeMs: number }[] = []
+  let totalBytes = 0
+  for (const name of readdirSync(postersDir)) {
+    const filePath = join(postersDir, name)
+    try {
+      const st = statSync(filePath)
+      if (!st.isFile()) continue
+      entries.push({ path: filePath, size: st.size, mtimeMs: st.mtimeMs })
+      totalBytes += st.size
+    } catch {
+      // 忽略单个异常文件
+    }
+  }
+  if (entries.length <= maxFiles && totalBytes <= maxBytes) return
+  entries.sort((a, b) => a.mtimeMs - b.mtimeMs)
+  let remainingFiles = entries.length
+  let remainingBytes = totalBytes
+  for (const item of entries) {
+    if (remainingFiles <= maxFiles && remainingBytes <= maxBytes) break
+    try {
+      unlinkSync(item.path)
+      remainingFiles -= 1
+      remainingBytes -= item.size
+    } catch {
+      // 忽略清理失败
+    }
+  }
+}
 
 export type CachedPoster = {
   filePath: string
@@ -37,14 +101,6 @@ export function isAllowedPosterUrl(url: string): boolean {
   } catch {
     return false
   }
-}
-
-function extFromContentType(contentType: string): { ext: string; mime: string } {
-  const lower = contentType.toLowerCase()
-  if (lower.includes('image/png')) return { ext: '.png', mime: 'image/png' }
-  if (lower.includes('image/webp')) return { ext: '.webp', mime: 'image/webp' }
-  if (lower.includes('image/gif')) return { ext: '.gif', mime: 'image/gif' }
-  return { ext: '.jpg', mime: 'image/jpeg' }
 }
 
 export function resolveCachedPoster(postersDir: string, normalizedUrl: string): CachedPoster | null {
@@ -99,15 +155,19 @@ export async function getOrFetchPoster(
           if (!res.ok) continue
           const contentType = res.headers.get('content-type') ?? ''
           if (!contentType.toLowerCase().startsWith('image/')) continue
+          const contentLen = Number(res.headers.get('content-length') ?? 0)
+          if (contentLen > MAX_POSTER_BYTES) continue
           const arrayBuf = await res.arrayBuffer()
-          if (arrayBuf.byteLength === 0) continue
+          if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_POSTER_BYTES) continue
+          const buf = Buffer.from(arrayBuf)
+          const magic = detectPosterMagic(buf)
+          if (!magic) continue
 
-          const { ext, mime } = extFromContentType(contentType)
-          const filePath = join(postersDir, `${hash}${ext}`)
-          const tmpPath = `${filePath}.tmp`
-          writeFileSync(tmpPath, Buffer.from(arrayBuf))
+          const filePath = join(postersDir, `${hash}${magic.ext}`)
+          const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
+          writeFileSync(tmpPath, buf)
           renameSync(tmpPath, filePath)
-          return { filePath, mime }
+          return { filePath, mime: magic.mime }
         } finally {
           clearTimeout(timer)
         }

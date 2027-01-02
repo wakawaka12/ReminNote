@@ -506,6 +506,19 @@ export async function applyRemoteSyncBundle(bundle: SyncBundle): Promise<{
     if (tombAt !== undefined && tombAt >= item.updatedAt) continue
     const existing = await tx.objectStore('anime').get(item.id)
     if (existing && existing.updatedAt >= item.updatedAt) continue
+    if (typeof item.bgmSubjectId === 'number' && Number.isFinite(item.bgmSubjectId) && item.bgmSubjectId > 0) {
+      const allAnime = await tx.objectStore('anime').getAll()
+      let skipIncoming = false
+      for (const other of allAnime) {
+        if (other.id === item.id || other.bgmSubjectId !== item.bgmSubjectId) continue
+        if (other.updatedAt > item.updatedAt || (other.updatedAt === item.updatedAt && other.watchedEp > item.watchedEp)) {
+          skipIncoming = true
+          break
+        }
+        await tx.objectStore('anime').delete(other.id)
+      }
+      if (skipIncoming) continue
+    }
     await tx.objectStore('tombstones').delete(`anime:${item.id}`)
     await tx.objectStore('anime').put(item)
     changed = true

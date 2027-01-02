@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         ReminNoteAlarmScheduler.ensureChannels(this);
+        ReminNoteRescheduleWorker.ensureScheduled(this);
 
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
@@ -94,14 +95,14 @@ public class MainActivity extends BridgeActivity {
                 JSONObject share = new JSONObject();
                 String text = intent.getStringExtra(Intent.EXTRA_TEXT);
                 String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
-                if (text != null) share.put("text", text);
-                if (subject != null) share.put("subject", subject);
+                if (text != null) share.put("text", text.length() > 10000 ? text.substring(0, 10000) : text);
+                if (subject != null) share.put("subject", subject.length() > 500 ? subject.substring(0, 500) : subject);
 
                 if (type.startsWith("image/")) {
                     Uri streamUri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri.class);
                     if (streamUri != null) {
                         byte[] bytes = readUriBytesLimited(streamUri, MAX_SHARE_IMAGE_BYTES);
-                        if (bytes != null && bytes.length > 0) {
+                        if (bytes != null && bytes.length > 0 && isValidImageMagic(bytes)) {
                             share.put("imageBase64", Base64.encodeToString(bytes, Base64.NO_WRAP));
                             share.put("imageMime", type);
                             share.put("fileName", "shared_" + System.currentTimeMillis() + ".jpg");
@@ -120,6 +121,20 @@ public class MainActivity extends BridgeActivity {
         if (triggered && this.bridge != null) {
             this.bridge.triggerWindowJSEvent("rn:native-intent");
         }
+    }
+
+    private static boolean isValidImageMagic(byte[] buf) {
+        if (buf.length >= 8 && (buf[0] & 0xFF) == 0x89 && buf[1] == 0x50 && buf[2] == 0x4E && buf[3] == 0x47) {
+            return true;
+        }
+        if (buf.length >= 3 && (buf[0] & 0xFF) == 0xFF && (buf[1] & 0xFF) == 0xD8 && (buf[2] & 0xFF) == 0xFF) {
+            return true;
+        }
+        if (buf.length >= 12 && buf[0] == 'R' && buf[1] == 'I' && buf[2] == 'F' && buf[3] == 'F'
+                && buf[8] == 'W' && buf[9] == 'E' && buf[10] == 'B' && buf[11] == 'P') {
+            return true;
+        }
+        return buf.length >= 6 && buf[0] == 'G' && buf[1] == 'I' && buf[2] == 'F' && buf[3] == '8';
     }
 
     private byte[] readUriBytesLimited(Uri uri, int maxBytes) {

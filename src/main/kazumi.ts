@@ -88,7 +88,7 @@ export function launchKazumiExecutable(kazumiPath: string, deepLink?: string | n
 
   if (trimmed.startsWith(KAZUMI_MSIX_PREFIX)) {
     const aumid = trimmed.slice(KAZUMI_MSIX_PREFIX.length).trim()
-    if (!aumid) return false
+    if (!aumid || !/^[a-zA-Z0-9._!-]{3,160}$/.test(aumid)) return false
     const child = spawn('explorer.exe', [`shell:AppsFolder\\${aumid}`], {
       detached: true,
       stdio: 'ignore'

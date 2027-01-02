@@ -163,6 +163,7 @@ export class ReminNoteDb {
   constructor(dbPath: string) {
     this.db = new DatabaseSync(dbPath)
     this.db.exec('PRAGMA journal_mode = WAL;')
+    this.db.exec('PRAGMA busy_timeout = 5000;')
     this.db.exec('PRAGMA foreign_keys = ON;')
     this.migrate()
   }
@@ -1449,6 +1450,21 @@ export class ReminNoteDb {
         if (tombAt !== undefined && tombAt >= item.updatedAt) continue
         const existing = this.getAnimeById(item.id)
         if (existing && existing.updatedAt >= item.updatedAt) continue
+        if (typeof item.bgmSubjectId === 'number' && Number.isFinite(item.bgmSubjectId) && item.bgmSubjectId > 0) {
+          const dupes = this.db
+            .prepare('SELECT id, updated_at, watched_ep FROM anime_subscriptions WHERE bgm_subject_id = ? AND id != ?')
+            .all(item.bgmSubjectId, item.id) as { id: string; updated_at: number; watched_ep: number }[]
+          let skipIncoming = false
+          for (const dup of dupes) {
+            if (dup.updated_at > item.updatedAt || (dup.updated_at === item.updatedAt && dup.watched_ep > (item.watchedEp ?? 0))) {
+              skipIncoming = true
+              break
+            }
+            this.db.prepare('DELETE FROM anime_subscriptions WHERE id = ?').run(dup.id)
+            this.clearReminderState('anime', dup.id)
+          }
+          if (skipIncoming) continue
+        }
         this.clearSyncTombstone('anime', item.id)
         animeStmt.run(
           item.id,

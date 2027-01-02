@@ -162,7 +162,7 @@ export function TaskEditSheet({ task, onClose, onSave, onDelete, onPreviewImage 
               className="px-3 py-1.5 rounded-xl font-semibold"
               style={{
                 background: repeatRule === rule ? 'var(--accent)' : 'var(--surface-subtle)',
-                color: repeatRule === rule ? '#fff' : 'var(--text-sub)'
+                color: repeatRule === rule ? 'var(--on-accent)' : 'var(--text-sub)'
               }}
             >
               {label}
@@ -235,8 +235,8 @@ export function TaskEditSheet({ task, onClose, onSave, onDelete, onPreviewImage 
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="h-10 px-6 rounded-xl text-sm font-semibold text-white"
-            style={{ background: 'var(--accent)' }}
+            className="h-10 px-6 rounded-xl text-sm font-semibold"
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
           >
             保存
           </button>

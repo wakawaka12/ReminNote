@@ -261,6 +261,7 @@ export function createBubbleWindow(preloadPath: string, savedPos?: BubblePos | n
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false
     }
   })
@@ -299,6 +300,7 @@ export function createBubbleCardWindow(preloadPath: string, material: GlassMater
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false,
       backgroundThrottling: false
     }
@@ -330,6 +332,7 @@ export function createSideWindow(preloadPath: string, material: GlassMaterial): 
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false
     }
   })
@@ -360,6 +363,7 @@ export function createCaptureWindow(preloadPath: string, material: GlassMaterial
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false,
       backgroundThrottling: false
     }
@@ -389,6 +393,7 @@ export function createMainWindow(preloadPath: string, material: GlassMaterial, i
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false
     }
   })
@@ -540,6 +545,7 @@ export function createPetWindow(
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false
     }
   })
@@ -574,6 +580,7 @@ export function createPetSpeechWindow(preloadPath: string, material: GlassMateri
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false,
       backgroundThrottling: false
     }
@@ -610,6 +617,7 @@ export function createPetMenuWindow(preloadPath: string, material: GlassMaterial
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false,
       backgroundThrottling: false
     }

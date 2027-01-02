@@ -675,4 +675,54 @@ describe('ReminNoteDb & Markdown archive', () => {
     expect(db.ensureRollingRepeatTasks('2027-01-02', 7, now + 400)).toEqual([])
     expect(db.listTasksForDate('2027-01-04').some((t) => t.title === '旧钙片')).toBe(false)
   })
+
+  it('applyRemoteSyncBundle 按 bgmSubjectId 去重合并不同 id 的番剧记录', () => {
+    const now = 1700000000000
+    db.upsertAnimeFromBangumi({
+      bgmSubjectId: 400602,
+      title: '葬送的芙莉莲',
+      weekday: 5,
+      airTime: '23:00',
+      subOffsetMin: 60,
+      currentEp: 10,
+      watchedEp: 5,
+      totalEp: 28
+    })
+
+    db.applyRemoteSyncBundle({
+      tasks: [],
+      notes: [],
+      anime: [
+        {
+          id: 'remote-frieren',
+          bgmSubjectId: 400602,
+          title: '葬送的芙莉莲（同步）',
+          posterKey: 'frieren',
+          posterUrl: null,
+          mode: 'airing',
+          collectionStatus: 'watching',
+          airDate: '2023-09-29',
+          weekday: 5,
+          airTime: '23:00',
+          subOffsetMin: 60,
+          currentEp: 12,
+          watchedEp: 8,
+          totalEp: 28,
+          score: 8.9,
+          rank: 15,
+          userRate: null,
+          pinned: false,
+          updatedAt: Date.now() + 5000
+        }
+      ],
+      tombstones: [],
+      settings: []
+    })
+
+    const list = db.listAnime()
+    const matches = list.filter((a) => a.bgmSubjectId === 400602)
+    expect(matches).toHaveLength(1)
+    expect(matches[0].watchedEp).toBe(8)
+    expect(matches[0].currentEp).toBe(12)
+  })
 })

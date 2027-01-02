@@ -5,7 +5,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Calendar, Plus, Settings, Sparkles, Tv, X } from 'lucide-react'
 import { shouldAutoMoveAiringToBacklog } from '@shared/anime'
-import { getWorkDate } from '@shared/date'
+import { getWorkDate, parseDayBoundaryHour } from '@shared/date'
 import { parseCaptureInput } from '@shared/nlp'
 import type {
   AllDayReminderInterval,
@@ -47,11 +47,12 @@ import {
   upsertAnimeBatch
 } from './lib/db'
 import {
+  ackPendingNativeActions,
   consumeOpenCaptureFlag,
   consumePendingShare,
-  drainPendingNativeActions,
   getPermissionHealth,
   isAndroidNative,
+  peekPendingNativeActions,
   syncNativeState,
   type PendingSharePayload
 } from './lib/nativeBridge'
@@ -88,7 +89,7 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null)
   const lastBackAtRef = useRef(0)
 
-  const dayBoundaryHour = Math.max(0, Math.min(6, Number(settings['dayBoundaryHour'] ?? 4) || 4))
+  const dayBoundaryHour = parseDayBoundaryHour(settings['dayBoundaryHour'], 4)
   const todayWorkDate = getWorkDate(new Date(), dayBoundaryHour)
   const syncEnabled = settings['cloudSyncEnabled'] === '1'
 
@@ -150,7 +151,7 @@ export function App() {
       curAnime: AnimeItem[],
       curSettings: Record<string, string>
     ) => {
-      const bh = Math.max(0, Math.min(6, Number(curSettings['dayBoundaryHour'] ?? 4) || 4))
+      const bh = parseDayBoundaryHour(curSettings['dayBoundaryHour'], 4)
       const now = new Date()
       const alarms = buildUpcomingAlarms({
         tasks: curTasks,
@@ -165,7 +166,7 @@ export function App() {
         allDayEvePreviewEnabled: curSettings['allDayEvePreviewEnabled'] !== '0',
         mutedWorkDate: curSettings['allDayMutedWorkDate'] || null
       })
-      const widget = buildWidgetSnapshot(curTasks, now, bh)
+      const widget = buildWidgetSnapshot(curTasks, now, bh, curAnime)
       const deviceId = await ensureMobileDeviceId()
       const mode: 'webdav' | 'server' =
         curSettings['cloudSyncMode'] === 'server' || curSettings['cloudSyncMode'] === 'webdav'
@@ -214,7 +215,7 @@ export function App() {
   const triggerSyncNow = useCallback(async () => {
     setSyncing(true)
     try {
-      const actions = await drainPendingNativeActions()
+      const actions = await peekPendingNativeActions()
       for (const act of actions) {
         if (act.action === 'complete_task' && act.taskId) {
           await completeTaskSilently(act.taskId)
@@ -222,12 +223,15 @@ export function App() {
           await setSetting('allDayMutedWorkDate', act.workDate)
         }
       }
+      if (actions.length > 0) {
+        await ackPendingNativeActions(actions.length)
+      }
       const res = await runMobileCloudSync()
       setLastSyncError(res.ok ? null : res.error)
       if (res.ok && res.serverTime) setLastSyncAt(res.serverTime)
       if (res.ok && res.changed) {
         const s = await getAllSettingsMap()
-        const bh = Math.max(0, Math.min(6, Number(s['dayBoundaryHour'] ?? 4) || 4))
+        const bh = parseDayBoundaryHour(s['dayBoundaryHour'], 4)
         await ensureRollingRepeatTasks(getWorkDate(new Date(), bh))
       }
       await reloadAll()
@@ -250,7 +254,7 @@ export function App() {
   const ensureMobileRollingRepeats = useCallback(
     async (syncAfter = true) => {
       const s = await getAllSettingsMap()
-      const bh = Math.max(0, Math.min(6, Number(s['dayBoundaryHour'] ?? 4) || 4))
+      const bh = parseDayBoundaryHour(s['dayBoundaryHour'], 4)
       const spawned = await ensureRollingRepeatTasks(getWorkDate(new Date(), bh))
       if (spawned.length > 0) {
         await reloadAll()
@@ -280,7 +284,7 @@ export function App() {
   useEffect(() => {
     void (async () => {
       await reloadAll()
-      const actions = await drainPendingNativeActions()
+      const actions = await peekPendingNativeActions()
       if (actions.length > 0) {
         for (const act of actions) {
           if (act.action === 'complete_task' && act.taskId) {
@@ -290,6 +294,7 @@ export function App() {
           }
         }
         await reloadAll()
+        await ackPendingNativeActions(actions.length)
       }
       await ensureMobileRollingRepeats(true)
       await checkIncomingIntents()
@@ -527,6 +532,8 @@ export function App() {
             selectedDate={selectedDate}
             dayBoundaryHour={dayBoundaryHour}
             tasks={tasks}
+            anime={anime}
+            onOpenAnimeTab={() => setTab('anime')}
             syncing={syncing}
             lastSyncAt={lastSyncAt}
             lastSyncError={lastSyncError}
@@ -605,6 +612,15 @@ export function App() {
               scheduleSync()
               showToast(nextMode === 'backlog' ? '已转补番' : '已转连载')
             }}
+            onUpdateAnime={async (id, patch) => {
+              await patchAnime(id, patch)
+              await reloadAll()
+              scheduleSync()
+            }}
+            onOpenSettings={() => {
+              setSettingsInitialSubPage('bangumi')
+              setTab('settings')
+            }}
             onDeleteAnime={async (id) => {
               await deleteAnime(id)
               await reloadAll()
@@ -661,8 +677,11 @@ export function App() {
             setPendingShare(null)
             setCaptureOpen(true)
           }}
-          className="fixed right-5 bottom-[calc(76px+max(env(safe-area-inset-bottom,0px),var(--rn-inset-bottom,0px)))] w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg btn-press z-30"
-          style={{ background: tab === 'sparks' ? 'var(--spark)' : 'var(--accent)' }}
+          className="fixed right-5 bottom-[calc(76px+max(env(safe-area-inset-bottom,0px),var(--rn-inset-bottom,0px)))] w-14 h-14 rounded-full flex items-center justify-center shadow-lg btn-press z-30"
+          style={{
+            background: tab === 'sparks' ? 'var(--spark)' : 'var(--accent)',
+            color: tab === 'sparks' ? '#fff' : 'var(--on-accent)'
+          }}
           aria-label="快速记录"
         >
           <Plus size={26} strokeWidth={2.5} />
@@ -698,7 +717,21 @@ export function App() {
                     : 'var(--text-muted)'
                 }}
               >
-                <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
+                <span className="relative">
+                  <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
+                  {id === 'anime' &&
+                    anime.some(
+                      (a) =>
+                        a.collectionStatus === 'watching' &&
+                        a.mode === 'airing' &&
+                        a.watchedEp < a.currentEp
+                    ) && (
+                      <span
+                        className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full"
+                        style={{ background: 'var(--urgent)' }}
+                      />
+                    )}
+                </span>
                 <span>{label}</span>
               </button>
             )
@@ -739,7 +772,8 @@ export function App() {
           <button
             type="button"
             onClick={() => setPreviewImg(null)}
-            className="absolute top-12 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+            className="absolute top-12 right-4 w-10 h-10 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center"
+            aria-label="关闭"
           >
             <X size={20} />
           </button>
@@ -754,7 +788,7 @@ export function App() {
 
       {/* 轻提示 Toast */}
       {toast && (
-        <div className="fixed top-[calc(14px+max(env(safe-area-inset-top,0px),var(--rn-inset-top,0px)))] left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg bg-neutral-900/90 whitespace-nowrap">
+        <div className="fixed top-[calc(14px+max(env(safe-area-inset-top,0px),var(--rn-inset-top,0px)))] left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full text-xs font-semibold text-white shadow-lg bg-neutral-900/90 whitespace-nowrap">
           {toast}
         </div>
       )}

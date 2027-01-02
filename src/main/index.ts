@@ -122,8 +122,9 @@ import {
   resolveSafeSkinFilePath,
   type LoadedPetSkin
 } from './petSkins'
-import { getOrFetchPoster, warmupPosterCache } from './posterCache'
+import { getOrFetchPoster, prunePosterCache, warmupPosterCache } from './posterCache'
 import { ReminderScheduler } from './scheduler'
+import { decryptSecret, encryptSecret } from './secretStore'
 import { exportNoteToMarkdown, saveAttachmentFromFile, saveAttachmentPng } from './storage'
 import { WinForegroundWatcher, type WinForegroundSample } from './winWatcher'
 import {
@@ -1314,19 +1315,30 @@ function syncStateFromDb(): void {
   lastSyncedTasksRevision = state.tasksRevision
 }
 
+function buildRedactedState(): AppState {
+  return {
+    ...state,
+    localBridge: { ...state.localBridge, token: '' },
+    cloudSync: { ...state.cloudSync, token: '', webdavPassword: '' }
+  }
+}
+
 function broadcast(): void {
   if (!windows) return
+  const redacted = buildRedactedState()
   for (const win of [
     windows.bubble,
     windows.bubbleCard,
     windows.side,
     windows.capture,
-    windows.main,
     windows.pet,
     windows.petSpeech,
     windows.petMenu
   ]) {
-    if (!win.isDestroyed()) win.webContents.send('state:update', state)
+    if (!win.isDestroyed()) win.webContents.send('state:update', redacted)
+  }
+  if (!windows.main.isDestroyed()) {
+    windows.main.webContents.send('state:update', state)
   }
 }
 
@@ -1938,12 +1950,13 @@ function loadSettingsFromDb(): void {
   if (Number.isInteger(bridgePort) && bridgePort >= 1024 && bridgePort <= 65535) {
     state.localBridge.port = bridgePort
   }
-  if (saved['localBridgeToken'] && saved['localBridgeToken'].trim().length >= 16) {
-    state.localBridge.token = saved['localBridgeToken'].trim()
+  const savedBridgeToken = decryptSecret(saved['localBridgeToken'])
+  if (savedBridgeToken && savedBridgeToken.trim().length >= 16) {
+    state.localBridge.token = savedBridgeToken.trim()
   } else if (state.localBridge.enabled) {
     const generated = randomBytes(24).toString('hex')
     state.localBridge.token = generated
-    db.setSetting('localBridgeToken', generated)
+    db.setSetting('localBridgeToken', encryptSecret(generated))
   }
 
   // 加载全天计划与兜底提醒配置
@@ -1964,7 +1977,7 @@ function loadSettingsFromDb(): void {
     if (normalized) state.cloudSync.serverUrl = normalized
   }
   if (saved['cloudSyncToken']) {
-    state.cloudSync.token = saved['cloudSyncToken'].trim()
+    state.cloudSync.token = decryptSecret(saved['cloudSyncToken']).trim()
   }
   if (saved['cloudSyncWebdavUrl']) {
     const normalizedDav = normalizeSyncServerUrl(saved['cloudSyncWebdavUrl'])
@@ -1974,7 +1987,7 @@ function loadSettingsFromDb(): void {
     state.cloudSync.webdavUsername = saved['cloudSyncWebdavUsername'].trim()
   }
   if (saved['cloudSyncWebdavPassword']) {
-    state.cloudSync.webdavPassword = saved['cloudSyncWebdavPassword']
+    state.cloudSync.webdavPassword = decryptSecret(saved['cloudSyncWebdavPassword'])
   }
   if (saved['cloudSyncMode'] === 'server' || saved['cloudSyncMode'] === 'webdav') {
     state.cloudSync.mode = saved['cloudSyncMode']
@@ -2801,7 +2814,8 @@ function registerIpc(): void {
     ) => {
       if (!db) return
       const clean = text.trim()
-      const imgFile = typeof imagePath === 'string' && imagePath.trim() ? imagePath.trim() : null
+      const rawImg = typeof imagePath === 'string' && imagePath.trim() ? imagePath.trim() : null
+      const imgFile = rawImg && /^[a-zA-Z0-9._-]{1,128}$/.test(rawImg) && !rawImg.includes('..') ? rawImg : null
       if (!clean && !imgFile) return
       const safeDefault =
         typeof defaultWorkDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(defaultWorkDate)
@@ -3499,11 +3513,25 @@ function registerIpc(): void {
 
   ipcMain.handle('endpoints:save', (_e, payload: Partial<PublicEndpointsConfig>) => {
     if (!dataPaths) return getPublicEndpoints()
+    const safeEndpoint = (raw: string | null | undefined): string | null => {
+      const normalized = normalizeHttpBaseUrl(raw)
+      if (!normalized) return null
+      try {
+        const u = new URL(normalized)
+        const h = u.hostname.toLowerCase()
+        if (u.protocol === 'http:' && h !== 'localhost' && h !== '127.0.0.1' && !h.startsWith('192.168.') && !h.startsWith('10.')) {
+          return null
+        }
+        return normalized
+      } catch {
+        return null
+      }
+    }
     const clean: PublicEndpointsConfig = {
-      bangumiApiProxyBase: normalizeHttpBaseUrl(payload.bangumiApiProxyBase),
-      bangumiWebProxyBase: normalizeHttpBaseUrl(payload.bangumiWebProxyBase),
-      bangumiImgProxyPrefix: normalizeHttpBaseUrl(payload.bangumiImgProxyPrefix),
-      bangumiScheduleMapUrl: normalizeHttpBaseUrl(payload.bangumiScheduleMapUrl)
+      bangumiApiProxyBase: safeEndpoint(payload.bangumiApiProxyBase),
+      bangumiWebProxyBase: safeEndpoint(payload.bangumiWebProxyBase),
+      bangumiImgProxyPrefix: safeEndpoint(payload.bangumiImgProxyPrefix),
+      bangumiScheduleMapUrl: safeEndpoint(payload.bangumiScheduleMapUrl)
     }
     const endpointsPath = join(dataPaths.rootDir, 'endpoints.json')
     const hasAny = Boolean(
@@ -3943,7 +3971,7 @@ function registerIpc(): void {
     }
     if (state.localBridge.enabled && !state.localBridge.token) {
       state.localBridge.token = generateLocalBridgeToken()
-      db?.setSetting('localBridgeToken', state.localBridge.token)
+      db?.setSetting('localBridgeToken', encryptSecret(state.localBridge.token))
     }
     await syncLocalBridgeState()
     showToast(
@@ -3958,7 +3986,7 @@ function registerIpc(): void {
 
   ipcMain.handle('bridge:regenerate-token', async () => {
     state.localBridge.token = generateLocalBridgeToken()
-    db?.setSetting('localBridgeToken', state.localBridge.token)
+    db?.setSetting('localBridgeToken', encryptSecret(state.localBridge.token))
     await syncLocalBridgeState()
     showToast('本地接口 Token 已重新生成，请同步更新外部客户端')
     return state.localBridge
@@ -3996,7 +4024,7 @@ function registerIpc(): void {
       if (typeof payload.token === 'string') {
         const trimmed = payload.token.trim()
         state.cloudSync.token = trimmed
-        db?.setSetting('cloudSyncToken', trimmed)
+        db?.setSetting('cloudSyncToken', encryptSecret(trimmed))
       }
       if (typeof payload.webdavUrl === 'string') {
         const normalizedDav = normalizeSyncServerUrl(payload.webdavUrl)
@@ -4012,7 +4040,7 @@ function registerIpc(): void {
       }
       if (typeof payload.webdavPassword === 'string') {
         state.cloudSync.webdavPassword = payload.webdavPassword
-        db?.setSetting('cloudSyncWebdavPassword', payload.webdavPassword)
+        db?.setSetting('cloudSyncWebdavPassword', encryptSecret(payload.webdavPassword))
       }
       state.cloudSync.lastError = null
       syncCloudSyncTimer()
@@ -4268,6 +4296,16 @@ if (!gotLock) {
 } else {
   app.on('second-instance', () => openMain('schedule'))
 
+  app.on('web-contents-created', (_event, contents) => {
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    contents.on('will-navigate', (navEvent, navUrl) => {
+      const allowed =
+        navUrl.startsWith('file://') ||
+        (!app.isPackaged && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(navUrl))
+      if (!allowed) navEvent.preventDefault()
+    })
+  })
+
   app.whenReady().then(() => {
     // 注入 Electron net.fetch，自动遵循系统代理并复用 Chromium 连接池
     setBangumiFetcher((url, init) => net.fetch(url, init))
@@ -4312,6 +4350,7 @@ if (!gotLock) {
             status: 200,
             headers: {
               'Content-Type': cached.mime,
+              'X-Content-Type-Options': 'nosniff',
               'Cache-Control': 'public, max-age=31536000, immutable'
             }
           })
@@ -4335,16 +4374,27 @@ if (!gotLock) {
         if (!filePath || !existsSync(filePath)) {
           return new Response('Not Found', { status: 404 })
         }
-        return net.fetch(pathToFileURL(filePath).href)
+        const extOk = /\.(png|jpe?g|webp|gif|mp4|webm)$/i.test(filePath)
+        if (!extOk) return new Response('Forbidden', { status: 403 })
+        const resp = await net.fetch(pathToFileURL(filePath).href)
+        const headers = new Headers(resp.headers)
+        headers.set('X-Content-Type-Options', 'nosniff')
+        return new Response(resp.body, { status: resp.status, headers })
       }
       const safeName = basename(decodeURIComponent(parsed.pathname))
-      if (!safeName) return new Response('Bad Request', { status: 400 })
+      if (!safeName || !/\.(png|jpe?g|webp|gif)$/i.test(safeName)) {
+        return new Response('Bad Request', { status: 400 })
+      }
       const filePath = join(dataPaths.attachmentsDir, safeName)
       if (!existsSync(filePath)) return new Response('Not Found', { status: 404 })
-      return net.fetch(pathToFileURL(filePath).href)
+      const resp = await net.fetch(pathToFileURL(filePath).href)
+      const headers = new Headers(resp.headers)
+      headers.set('X-Content-Type-Options', 'nosniff')
+      return new Response(resp.body, { status: resp.status, headers })
     })
 
     db = new ReminNoteDb(dataPaths.dbPath)
+    prunePosterCache(dataPaths.postersDir)
     db.seedIfFirstRun(getWorkDate(new Date(), state.dayBoundaryHour), state.kazumiPath)
     loadSettingsFromDb()
     reloadPetSkinsInternal()

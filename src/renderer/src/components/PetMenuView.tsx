@@ -242,19 +242,6 @@ export function PetMenuView({ state }: { state: AppState }): React.JSX.Element {
             type="button"
             onClick={() => {
               window.reminnote.petCloseMenu()
-              void window.reminnote.setWidgetMode('pet')
-            }}
-            className="px-2.5 py-2 rounded-[8px] text-[12px] font-semibold flex items-center gap-2 cursor-pointer"
-            style={{ background: 'var(--accent-anime-soft)', color: 'var(--accent-anime-text)' }}
-          >
-            <Sparkles size={13} strokeWidth={2} />
-            切换为 AI 娘桌宠
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              window.reminnote.petCloseMenu()
               void window.reminnote.openMainWindow('schedule')
             }}
             className="ctrl-btn px-2.5 py-1.5 text-[12px] font-semibold flex items-center gap-2"
@@ -274,6 +261,31 @@ export function PetMenuView({ state }: { state: AppState }): React.JSX.Element {
           >
             <PanelRight size={13} strokeWidth={2} />
             {state.sideOpen ? '收起侧边小窗' : '展开侧边小窗'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              window.reminnote.petCloseMenu()
+              void window.reminnote.toggleCapture()
+            }}
+            className="ctrl-btn px-2.5 py-1.5 text-[12px] font-medium flex items-center gap-2"
+          >
+            <PenLine size={13} strokeWidth={2} />
+            快速记录
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              window.reminnote.petCloseMenu()
+              void window.reminnote.setWidgetMode('pet')
+            }}
+            className="px-2.5 py-1.5 rounded-[8px] text-[12px] font-semibold flex items-center gap-2 cursor-pointer"
+            style={{ background: 'var(--accent-anime-soft)', color: 'var(--accent-anime-text)' }}
+          >
+            <Sparkles size={13} strokeWidth={2} />
+            切换为 AI 娘桌宠
           </button>
 
           <button
