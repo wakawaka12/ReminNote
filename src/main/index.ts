@@ -9,7 +9,6 @@ import {
   nativeImage,
   nativeTheme,
   net,
-  Notification,
   powerMonitor,
   protocol,
   screen,
@@ -38,7 +37,7 @@ import {
   transferWidgetPosition
 } from '../shared/pet'
 import { classifyForegroundContext } from '../shared/petContext'
-import { getNextWorkDayStartTimestamp, isWithinQuietHours } from '../shared/scheduler'
+import { enqueueAlertItem, getNextWorkDayStartTimestamp, isWithinQuietHours } from '../shared/scheduler'
 import type {
   AlertItem,
   AnimeCollectionStatus,
@@ -539,6 +538,11 @@ let petSpeechTimer: NodeJS.Timeout | null = null
 let petPoseResetTimer: NodeJS.Timeout | null = null
 let petFxClearTimer: NodeJS.Timeout | null = null
 let petExitFsTimer: NodeJS.Timeout | null = null
+let alertPresentTimer: NodeJS.Timeout | null = null
+let pendingAlertBurstCandidate: AlertItem | null = null
+let pendingAlertBurstUrgent = false
+let lastFullscreenQueryAt = 0
+let fullscreenQueryInFlight: Promise<AppState['lastFullscreen']> | null = null
 let petSpeechId = 0
 let petFxId = 0
 let lastDialogueLine: string | null = null
@@ -998,7 +1002,7 @@ function rewardPetForAction(
   refreshTrayMenu()
   if (state.widgetMode === 'pet' && !petHiddenByFullscreen && !petHiddenByLock) {
     emitPetFx('snack', fxLabel)
-    if (state.petContextScene !== 'anime' && !state.inQuietHours) {
+    if (state.alerts.length === 0 && state.petContextScene !== 'anime' && !state.inQuietHours) {
       speakFromBucket(bucket, 'reaction', 'eat', 3400)
     } else {
       broadcast()
@@ -1270,14 +1274,81 @@ function syncFullscreenHideAfterAlertChange(): void {
   syncPetTimers()
 }
 
+function canPresentPetAlert(item: AlertItem | undefined): item is AlertItem {
+  return Boolean(
+    item &&
+      state.widgetMode === 'pet' &&
+      (item.urgent || (!state.sideOpen && !petHiddenByFullscreen && !petHiddenByLock))
+  )
+}
+
+function presentPetAlert(item: AlertItem): void {
+  const isUrgent = Boolean(item.urgent)
+  if (windows && !windows.pet.isDestroyed()) {
+    if (isUrgent) {
+      windows.pet.setAlwaysOnTop(true, 'screen-saver')
+      windows.pet.showInactive()
+      windows.pet.moveTop()
+    } else {
+      showActiveWidget()
+    }
+  }
+  state.petPose = 'alert'
+  const skin = getCurrentPetSkin()
+  const bucket: PetDialogueBucket = item.kind === 'anime' ? 'alertAnime' : 'alertTask'
+  const picked = skin ? pickDialogueLine(skin.dialogue, bucket) : null
+  const alertTitle = item.kind === 'anime' ? `《${item.title}》` : item.title
+  const fallbackLine = picked ?? (item.kind === 'anime' ? '新番已更新' : '提醒时间到')
+  showPetSpeech(fallbackLine, {
+    title: alertTitle,
+    sub: item.sub,
+    kind: 'alert',
+    alertId: item.id,
+    alertKind: item.kind,
+    urgent: isUrgent,
+    actionLabel: item.allDayScope === 'eve'
+      ? '查看计划'
+      : item.isSummary
+        ? '打开日程'
+        : item.kind === 'quota'
+          ? '查看额度'
+          : item.kind === 'anime'
+            ? state.kazumiPath
+              ? '在 Kazumi 观看'
+              : '看番'
+            : '标记完成',
+    dismissLabel:
+      item.allDayScope === 'single' || item.allDayScope === 'summary' ? '今日静默' : '知道了',
+    durationMs: 0,
+    force: true
+  })
+}
+
+function presentNextPetAlert(): boolean {
+  const next = state.alerts[0]
+  if (canPresentPetAlert(next)) {
+    presentPetAlert(next)
+    return true
+  }
+  if (state.petSpeech?.kind === 'alert') {
+    hidePetSpeechImmediate()
+  }
+  state.petPose = computeRestingPetPose()
+  return false
+}
+
 function cleanupAfterAlertResolved(): void {
-  // 若桌宠气泡中展示的提醒已被主窗口完成/删除/清空，立即关闭残留气泡并复位姿态
+  // 若桌宠气泡中展示的提醒已被完成/删除/清空，优先无缝衔接队首下一条提醒，否则关闭残留气泡并复位姿态
   if (
     state.petSpeech?.kind === 'alert' &&
     (!state.petSpeech.alertId || !state.alerts.some((a) => a.id === state.petSpeech?.alertId))
   ) {
-    hidePetSpeechImmediate()
-    state.petPose = computeRestingPetPose()
+    if (canPresentPetAlert(state.alerts[0])) {
+      presentPetAlert(state.alerts[0])
+    } else {
+      hidePetSpeechImmediate()
+      state.petPose = computeRestingPetPose()
+    }
   }
   // 悬浮球模式下所有紧急提醒处理完毕且鼠标未悬停时，自动收起主动弹出的提醒卡片
   if (
@@ -1294,10 +1365,27 @@ function cleanupAfterAlertResolved(): void {
   syncFullscreenHideAfterAlertChange()
 }
 
-function deliverAlert(item: AlertItem): void {
-  const isUrgent = Boolean(item.urgent)
-  state.alerts.unshift(item)
-  if (state.alerts.length > 5) state.alerts.pop()
+function flushAlertBurstPresentation(): void {
+  alertPresentTimer = null
+  const candidate = pendingAlertBurstCandidate
+  const urgentChime = pendingAlertBurstUrgent
+  pendingAlertBurstCandidate = null
+  pendingAlertBurstUrgent = false
+
+  if (state.alerts.length === 0) {
+    broadcast()
+    return
+  }
+
+  let target =
+    candidate && state.alerts.some((a) => a.id === candidate.id)
+      ? candidate
+      : state.alerts[0]
+  const firstUrgent = state.alerts.find((a) => a.urgent)
+  if (firstUrgent && !target.urgent) {
+    target = firstUrgent
+  }
+  const isUrgent = Boolean(target.urgent)
 
   if (windows && (isUrgent || !state.sideOpen)) {
     if (isUrgent && state.widgetMode === 'pet' && !windows.pet.isDestroyed()) {
@@ -1314,36 +1402,13 @@ function deliverAlert(item: AlertItem): void {
     }
   }
 
-  if (state.widgetMode === 'pet' && (isUrgent || !state.sideOpen)) {
-    state.petPose = 'alert'
-    const skin = getCurrentPetSkin()
-    const bucket: PetDialogueBucket = item.kind === 'anime' ? 'alertAnime' : 'alertTask'
-    const picked = skin ? pickDialogueLine(skin.dialogue, bucket) : null
-    const alertTitle = item.kind === 'anime' ? `《${item.title}》` : item.title
-    const fallbackLine = picked ?? (item.kind === 'anime' ? '新番已更新' : '提醒时间到')
-    showPetSpeech(fallbackLine, {
-      title: alertTitle,
-      sub: item.sub,
-      kind: 'alert',
-      alertId: item.id,
-      alertKind: item.kind,
-      urgent: isUrgent,
-      actionLabel: item.allDayScope === 'eve'
-        ? '查看计划'
-        : item.isSummary
-          ? '打开日程'
-          : item.kind === 'quota'
-            ? '查看额度'
-            : item.kind === 'anime'
-              ? state.kazumiPath
-                ? '在 Kazumi 观看'
-                : '看番'
-              : '标记完成',
-      dismissLabel:
-        item.allDayScope === 'single' || item.allDayScope === 'summary' ? '今日静默' : '知道了',
-      durationMs: 0,
-      force: true
-    })
+  if (state.widgetMode === 'pet' && canPresentPetAlert(target)) {
+    const showingLiveAlert =
+      state.petSpeech?.kind === 'alert' &&
+      Boolean(state.petSpeech.alertId && state.alerts.some((a) => a.id === state.petSpeech?.alertId))
+    if (!showingLiveAlert || (isUrgent && !state.petSpeech?.urgent)) {
+      presentPetAlert(target)
+    }
   } else if (isUrgent && state.widgetMode === 'bubble' && windows && !windows.bubbleCard.isDestroyed()) {
     // 悬浮球模式下紧急提醒无需悬停，直接弹出置顶卡片并锁定 activePopup
     positionBubbleCard(windows.bubbleCard, windows.bubble, state.bubbleDock)
@@ -1356,24 +1421,19 @@ function deliverAlert(item: AlertItem): void {
     state.bubbleExpanded = true
   }
 
-  // 紧急提醒额外叠加 Windows 原生高优先级系统通知作为双保险
-  if (isUrgent && Notification.isSupported()) {
-    try {
-      const notif = new Notification({
-        title: `【紧急提醒】${item.title}`,
-        body: item.sub,
-        urgency: 'critical',
-        silent: false
-      })
-      notif.on('click', () => openMain(item.kind === 'quota' ? 'settings' : 'schedule'))
-      notif.show()
-    } catch {
-      // 系统通知异常不阻断应用内强提醒
-    }
-  }
-
-  sendChime(isUrgent)
+  sendChime(urgentChime || isUrgent)
   broadcast()
+}
+
+function deliverAlert(item: AlertItem): void {
+  state.alerts = enqueueAlertItem(state.alerts, item, 10)
+  if (!pendingAlertBurstCandidate || (item.urgent && !pendingAlertBurstCandidate.urgent)) {
+    pendingAlertBurstCandidate = item
+  }
+  pendingAlertBurstUrgent = pendingAlertBurstUrgent || Boolean(item.urgent)
+  if (!alertPresentTimer) {
+    alertPresentTimer = setTimeout(flushAlertBurstPresentation, 120)
+  }
 }
 
 function muteAllDayAlertToday(item: AlertItem): void {
@@ -1392,12 +1452,26 @@ function muteAllDayAlertToday(item: AlertItem): void {
 }
 
 async function getFullscreenStateCached(): Promise<AppState['lastFullscreen']> {
-  if (winWatcher && lastWinWatcherSampleAt > 0 && Date.now() - lastWinWatcherSampleAt < 6500) {
+  const now = Date.now()
+  if (
+    (winWatcher && lastWinWatcherSampleAt > 0 && now - lastWinWatcherSampleAt < 6500) ||
+    (lastFullscreenQueryAt > 0 && now - lastFullscreenQueryAt < 6500)
+  ) {
     return state.lastFullscreen
   }
-  const info = await queryFullscreenState()
-  state.lastFullscreen = info
-  return info
+  if (fullscreenQueryInFlight) {
+    return fullscreenQueryInFlight
+  }
+  fullscreenQueryInFlight = queryFullscreenState()
+    .then((info) => {
+      state.lastFullscreen = info
+      lastFullscreenQueryAt = Date.now()
+      return info
+    })
+    .finally(() => {
+      fullscreenQueryInFlight = null
+    })
+  return fullscreenQueryInFlight
 }
 
 async function flushDeferredAlerts(toastLabel: string): Promise<void> {
@@ -2301,6 +2375,7 @@ function registerIpc(): void {
     scheduleAlert,
     computeRestingPetPose,
     cleanupAfterAlertResolved,
+    presentNextPetAlert,
     muteAllDayAlertToday,
     openKazumi,
     performToggleTask,
@@ -2399,6 +2474,10 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('ReminNote')
+  }
+
   app.on('second-instance', () => openMain('schedule'))
 
   app.on('web-contents-created', (_event, contents) => {
@@ -2656,6 +2735,7 @@ if (!gotLock) {
     if (petPoseResetTimer) clearTimeout(petPoseResetTimer)
     if (petFxClearTimer) clearTimeout(petFxClearTimer)
     if (petExitFsTimer) clearTimeout(petExitFsTimer)
+    if (alertPresentTimer) clearTimeout(alertPresentTimer)
     if (widgetHitTestTimer) clearInterval(widgetHitTestTimer)
     if (agyQuotaTimer) clearInterval(agyQuotaTimer)
     if (agyQuotaStartTimer) clearTimeout(agyQuotaStartTimer)

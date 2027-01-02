@@ -691,8 +691,10 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
     }
     if (!keepAlert) {
       ctx.cleanupAfterAlertResolved()
+      ctx.presentNextPetAlert()
+    } else {
+      state.petPose = ctx.computeRestingPetPose()
     }
-    state.petPose = ctx.computeRestingPetPose()
     ctx.syncPetTimers()
     ctx.broadcast()
   })
@@ -709,6 +711,8 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
     const idx = state.alerts.findIndex((a) => a.id === alertId)
     if (idx === -1) {
       ctx.cleanupAfterAlertResolved()
+      ctx.presentNextPetAlert()
+      ctx.syncPetTimers()
       ctx.broadcast()
       return
     }
@@ -740,7 +744,7 @@ export function registerWindowPetIpc(ctx: MainIpcContext): void {
       }
     }
     ctx.cleanupAfterAlertResolved()
-    state.petPose = ctx.computeRestingPetPose()
+    ctx.presentNextPetAlert()
     ctx.syncPetTimers()
     ctx.broadcast()
   })

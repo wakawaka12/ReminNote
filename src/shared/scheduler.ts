@@ -402,3 +402,29 @@ export function evaluateAllDayReminders(input: EvaluateAllDayInput): AllDayRemin
 
   return emissions
 }
+
+/**
+ * 将提醒入队并保持去重与优先级：
+ * 1. 同 id 先移除旧项再按新项优先级入队；
+ * 2. 紧急提醒插到所有现有紧急项末尾、普通项之前，保持同级 FIFO；
+ * 3. 普通提醒追加到队尾；
+ * 4. 超出 maxItems 从队尾截断，不挤掉前面的紧急提醒。
+ */
+export function enqueueAlertItem(
+  alerts: AlertItem[],
+  item: AlertItem,
+  maxItems = 10
+): AlertItem[] {
+  const next = alerts.filter((a) => a.id !== item.id)
+  if (item.urgent) {
+    const firstNormalIdx = next.findIndex((a) => !a.urgent)
+    if (firstNormalIdx === -1) {
+      next.push(item)
+    } else {
+      next.splice(firstNormalIdx, 0, item)
+    }
+  } else {
+    next.push(item)
+  }
+  return next.length > maxItems ? next.slice(0, maxItems) : next
+}

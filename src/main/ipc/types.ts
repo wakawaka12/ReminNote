@@ -94,6 +94,7 @@ export type MainIpcContext = {
   scheduleAlert: (kind: 'anime' | 'task', delaySec?: number) => void
   computeRestingPetPose: () => PetPose
   cleanupAfterAlertResolved: () => void
+  presentNextPetAlert: () => boolean
   muteAllDayAlertToday: (item: AlertItem) => void
   openKazumi: (title?: string, bgmSubjectId?: number | null) => Promise<void>
   performToggleTask: (id: string) => void

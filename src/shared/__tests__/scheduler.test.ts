@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { compareTasksByLogicalTime, getLogicalTimeMinutes, parseDayBoundaryHour } from '../date'
 import {
   computeRollingRepeatSpawns,
+  enqueueAlertItem,
   evaluateAllDayReminders,
   evaluateDueTasks,
   getNextRepeatWorkDate,
@@ -9,7 +10,7 @@ import {
   getTaskTriggerTimestamp,
   isWithinQuietHours
 } from '../scheduler'
-import type { ReminderStateRow, TaskItem } from '../types'
+import type { AlertItem, ReminderStateRow, TaskItem } from '../types'
 
 function makeTask(overrides: Partial<TaskItem>): TaskItem {
   return {
@@ -342,5 +343,70 @@ describe('scheduler pure helpers', () => {
     expect(spawns.length).toBe(7)
     expect(spawns[0].workDate).toBe('2027-01-02')
     expect(spawns[6].workDate).toBe('2027-01-08')
+  })
+})
+
+function makeAlert(overrides: Partial<AlertItem>): AlertItem {
+  return {
+    id: 'a1',
+    kind: 'task',
+    title: '测试提醒',
+    sub: '12:00 到点',
+    createdAt: 1000,
+    ...overrides
+  }
+}
+
+describe('enqueueAlertItem', () => {
+  it('紧急提醒插到普通提醒之前，且多个紧急提醒之间保持 FIFO', () => {
+    const n1 = makeAlert({ id: 'n1', urgent: false })
+    const u1 = makeAlert({ id: 'u1', urgent: true })
+    const u2 = makeAlert({ id: 'u2', urgent: true })
+
+    let queue: AlertItem[] = []
+    queue = enqueueAlertItem(queue, n1)
+    queue = enqueueAlertItem(queue, u1)
+    queue = enqueueAlertItem(queue, u2)
+
+    expect(queue.map((a) => a.id)).toEqual(['u1', 'u2', 'n1'])
+  })
+
+  it('多条普通提醒保持 FIFO 顺序，不覆盖队首', () => {
+    const n1 = makeAlert({ id: 'n1', urgent: false })
+    const n2 = makeAlert({ id: 'n2', urgent: false })
+    const n3 = makeAlert({ id: 'n3', urgent: false })
+
+    let queue: AlertItem[] = []
+    queue = enqueueAlertItem(queue, n1)
+    queue = enqueueAlertItem(queue, n2)
+    queue = enqueueAlertItem(queue, n3)
+
+    expect(queue.map((a) => a.id)).toEqual(['n1', 'n2', 'n3'])
+  })
+
+  it('同 id 更新去重并按新优先级重新定位', () => {
+    const n1 = makeAlert({ id: 'n1', title: '旧标题', urgent: false })
+    const n2 = makeAlert({ id: 'n2', urgent: false })
+    const n1Urgent = makeAlert({ id: 'n1', title: '升级紧急', urgent: true })
+
+    let queue: AlertItem[] = [n1, n2]
+    queue = enqueueAlertItem(queue, n1Urgent)
+
+    expect(queue.map((a) => a.id)).toEqual(['n1', 'n2'])
+    expect(queue[0].title).toBe('升级紧急')
+    expect(queue[0].urgent).toBe(true)
+  })
+
+  it('超过 maxItems 从尾部截断且保留紧急项', () => {
+    const u1 = makeAlert({ id: 'u1', urgent: true })
+    const u2 = makeAlert({ id: 'u2', urgent: true })
+    const n1 = makeAlert({ id: 'n1', urgent: false })
+    const n2 = makeAlert({ id: 'n2', urgent: false })
+
+    let queue: AlertItem[] = [n1, n2]
+    queue = enqueueAlertItem(queue, u1, 3)
+    queue = enqueueAlertItem(queue, u2, 3)
+
+    expect(queue.map((a) => a.id)).toEqual(['u1', 'u2', 'n1'])
   })
 })

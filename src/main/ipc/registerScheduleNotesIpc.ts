@@ -49,36 +49,21 @@ export function registerScheduleNotesIpc(ctx: MainIpcContext): void {
       const idx = state.alerts.findIndex((a) => a.id === id)
       if (idx === -1) return
       const [item] = state.alerts.splice(idx, 1)
-      if (state.petSpeech?.kind === 'alert' && state.petSpeech.alertId === item.id) {
+      const wasShowingInPet =
+        state.petSpeech?.kind === 'alert' && state.petSpeech.alertId === item.id
+      if (wasShowingInPet) {
         ctx.hidePetSpeechImmediate()
-        state.petPose = ctx.computeRestingPetPose()
-        ctx.syncPetTimers()
       }
 
       if (action === 'dismiss') {
-        ctx.cleanupAfterAlertResolved()
-        ctx.broadcast()
-        return
-      }
-      if (action === 'mute-today') {
+        // 仅关闭当前提醒并衔接下一条
+      } else if (action === 'mute-today') {
         ctx.muteAllDayAlertToday(item)
-        ctx.cleanupAfterAlertResolved()
-        ctx.broadcast()
-        return
-      }
-      if (action === 'primary' && item.isSummary) {
+      } else if (action === 'primary' && item.isSummary) {
         ctx.openMain('schedule')
-        ctx.cleanupAfterAlertResolved()
-        ctx.broadcast()
-        return
-      }
-      if (action === 'primary' && item.kind === 'quota') {
+      } else if (action === 'primary' && item.kind === 'quota') {
         ctx.openMain('settings')
-        ctx.cleanupAfterAlertResolved()
-        ctx.broadcast()
-        return
-      }
-      if (action === 'primary' && item.kind === 'anime') {
+      } else if (action === 'primary' && item.kind === 'anime') {
         const bgmSubjectId = item.animeId && db ? db.getAnimeById(item.animeId)?.bgmSubjectId : null
         void ctx.openKazumi(item.title, bgmSubjectId)
       } else if (action === 'primary' && item.taskId && db) {
@@ -110,6 +95,10 @@ export function registerScheduleNotesIpc(ctx: MainIpcContext): void {
         )
       }
       ctx.cleanupAfterAlertResolved()
+      if (wasShowingInPet) {
+        ctx.presentNextPetAlert()
+        ctx.syncPetTimers()
+      }
       ctx.broadcast()
     }
   )

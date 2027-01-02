@@ -41,6 +41,11 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
       className={`w-full h-full p-2.5 flex flex-col justify-between overflow-hidden select-none ${
         speech.title ? 'gap-1.5' : 'gap-2'
       } ${state.material === 'none' ? 'glass-surface rounded-[14px]' : 'native-bubble-glass'}`}
+      style={{
+        boxShadow: isUrgent
+          ? 'inset 0 0 0 1px color-mix(in srgb, var(--accent-urgent) 42%, transparent)'
+          : undefined
+      }}
     >
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
@@ -52,16 +57,26 @@ export function PetSpeechView({ state }: { state: AppState }): React.JSX.Element
             {alertBadge ? `${speech.speaker} · ${alertBadge}` : speech.speaker}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => void window.reminnote.petDismissSpeech(false, true)}
-          className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer hover:opacity-80 shrink-0"
-          style={{ background: 'var(--ctrl-bg)', color: 'var(--text-muted)' }}
-          data-tip="收起气泡（保留未读角标）"
-          aria-label="收起气泡"
-        >
-          <X size={11} strokeWidth={2.5} />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {speech.kind === 'alert' && state.alerts.length > 1 && (
+            <span
+              className="px-1.5 py-[1px] rounded-full text-[10px] font-semibold tabular shrink-0"
+              style={{ background: 'var(--ctrl-bg)', color: accentText }}
+            >
+              还有 {state.alerts.length - 1} 条
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void window.reminnote.petDismissSpeech(false, true)}
+            className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer hover:opacity-80 shrink-0"
+            style={{ background: 'var(--ctrl-bg)', color: 'var(--text-muted)' }}
+            data-tip="收起气泡（保留未读角标）"
+            aria-label="收起气泡"
+          >
+            <X size={11} strokeWidth={2.5} />
+          </button>
+        </div>
       </div>
 
       {speech.title ? (
