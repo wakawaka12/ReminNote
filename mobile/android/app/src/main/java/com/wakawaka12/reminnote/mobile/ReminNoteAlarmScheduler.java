@@ -1,0 +1,214 @@
+package com.wakawaka12.reminnote.mobile;
+
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public final class ReminNoteAlarmScheduler {
+    public static final String CHANNEL_URGENT = "reminnote_urgent";
+    public static final String CHANNEL_TIMED = "reminnote_timed";
+    public static final String CHANNEL_ALLDAY = "reminnote_allday";
+
+    public static final String EXTRA_ALARM_ID = "alarm_id";
+    public static final String EXTRA_TITLE = "title";
+    public static final String EXTRA_BODY = "body";
+    public static final String EXTRA_CHANNEL = "channel";
+    public static final String EXTRA_URGENT = "urgent";
+    public static final String EXTRA_TASK_ID = "task_id";
+    public static final String EXTRA_ALLDAY_DATE = "allday_date";
+    public static final String EXTRA_CAN_COMPLETE = "can_complete";
+    public static final String EXTRA_CAN_SNOOZE = "can_snooze";
+    public static final String EXTRA_CAN_MUTE = "can_mute";
+
+    private ReminNoteAlarmScheduler() {}
+
+    public static void ensureChannels(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        if (nm.getNotificationChannel(CHANNEL_URGENT) == null) {
+            NotificationChannel urgent = new NotificationChannel(
+                    CHANNEL_URGENT,
+                    "紧急提醒",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            urgent.setDescription("紧急日程与全天关键提醒（强提示音与震动）");
+            urgent.enableVibration(true);
+            urgent.setVibrationPattern(new long[]{0, 350, 180, 350, 180, 500});
+            urgent.setBypassDnd(true);
+            Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            urgent.setSound(alarmSound, attrs);
+            nm.createNotificationChannel(urgent);
+        }
+
+        if (nm.getNotificationChannel(CHANNEL_TIMED) == null) {
+            NotificationChannel timed = new NotificationChannel(
+                    CHANNEL_TIMED,
+                    "日程提醒",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            timed.setDescription("定时日程与补剂准点提醒");
+            timed.enableVibration(true);
+            nm.createNotificationChannel(timed);
+        }
+
+        if (nm.getNotificationChannel(CHANNEL_ALLDAY) == null) {
+            NotificationChannel allday = new NotificationChannel(
+                    CHANNEL_ALLDAY,
+                    "全天与预告",
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            allday.setDescription("全天计划防遗忘与提前 1 天晚间预告");
+            nm.createNotificationChannel(allday);
+        }
+    }
+
+    public static boolean canScheduleExact(Context ctx) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return am.canScheduleExactAlarms();
+        }
+        return true;
+    }
+
+    public static void rescheduleAll(Context ctx, String alarmsJson) {
+        ensureChannels(ctx);
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+
+        // 取消上次排期的闹钟
+        JSONArray oldIds = ReminNoteStore.getScheduledAlarmIds(ctx);
+        for (int i = 0; i < oldIds.length(); i++) {
+            int id = oldIds.optInt(i, -1);
+            if (id < 0) continue;
+            Intent cancelIntent = new Intent(ctx, ReminNoteAlarmReceiver.class);
+            PendingIntent pi = PendingIntent.getBroadcast(
+                    ctx,
+                    id,
+                    cancelIntent,
+                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+            );
+            if (pi != null) {
+                am.cancel(pi);
+                pi.cancel();
+            }
+        }
+
+        JSONArray nextIds = new JSONArray();
+        long now = System.currentTimeMillis();
+        try {
+            JSONArray list = new JSONArray(alarmsJson == null ? "[]" : alarmsJson);
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item == null) continue;
+                int id = item.optInt("id", 0);
+                long triggerAt = item.optLong("triggerAt", 0L);
+                if (id <= 0 || triggerAt <= now + 1500L) continue;
+
+                Intent intent = new Intent(ctx, ReminNoteAlarmReceiver.class);
+                intent.putExtra(EXTRA_ALARM_ID, id);
+                intent.putExtra(EXTRA_TITLE, item.optString("title", "ReminNote 提醒"));
+                intent.putExtra(EXTRA_BODY, item.optString("body", ""));
+                intent.putExtra(EXTRA_CHANNEL, item.optString("channel", "timed"));
+                intent.putExtra(EXTRA_URGENT, item.optBoolean("urgent", false));
+                intent.putExtra(EXTRA_TASK_ID, item.isNull("taskId") ? "" : item.optString("taskId", ""));
+                intent.putExtra(EXTRA_ALLDAY_DATE, item.isNull("allDayWorkDate") ? "" : item.optString("allDayWorkDate", ""));
+                intent.putExtra(EXTRA_CAN_COMPLETE, item.optBoolean("canComplete", false));
+                intent.putExtra(EXTRA_CAN_SNOOZE, item.optBoolean("canSnooze", false));
+                intent.putExtra(EXTRA_CAN_MUTE, item.optBoolean("canMuteToday", false));
+
+                PendingIntent pi = PendingIntent.getBroadcast(
+                        ctx,
+                        id,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                scheduleSingle(ctx, am, triggerAt, pi, item.optBoolean("urgent", false));
+                nextIds.put(id);
+            }
+        } catch (Exception ignored) {
+        }
+        ReminNoteStore.saveScheduledAlarmIds(ctx, nextIds);
+    }
+
+    public static void scheduleSnooze(
+            Context ctx,
+            int baseId,
+            String title,
+            String body,
+            String taskId,
+            boolean urgent,
+            long delayMs
+    ) {
+        ensureChannels(ctx);
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+
+        int snoozeId = Math.abs(baseId + 7777);
+        long triggerAt = System.currentTimeMillis() + delayMs;
+        Intent intent = new Intent(ctx, ReminNoteAlarmReceiver.class);
+        intent.putExtra(EXTRA_ALARM_ID, snoozeId);
+        intent.putExtra(EXTRA_TITLE, title);
+        intent.putExtra(EXTRA_BODY, body);
+        intent.putExtra(EXTRA_CHANNEL, urgent ? "urgent" : "timed");
+        intent.putExtra(EXTRA_URGENT, urgent);
+        intent.putExtra(EXTRA_TASK_ID, taskId == null ? "" : taskId);
+        intent.putExtra(EXTRA_ALLDAY_DATE, "");
+        intent.putExtra(EXTRA_CAN_COMPLETE, taskId != null && !taskId.isEmpty());
+        intent.putExtra(EXTRA_CAN_SNOOZE, true);
+        intent.putExtra(EXTRA_CAN_MUTE, false);
+
+        PendingIntent pi = PendingIntent.getBroadcast(
+                ctx,
+                snoozeId,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        scheduleSingle(ctx, am, triggerAt, pi, urgent);
+    }
+
+    private static void scheduleSingle(
+            Context ctx,
+            AlarmManager am,
+            long triggerAt,
+            PendingIntent pi,
+            boolean urgent
+    ) {
+        boolean exact = canScheduleExact(ctx);
+        try {
+            if (exact && urgent) {
+                Intent showIntent = new Intent(ctx, MainActivity.class);
+                PendingIntent showPi = PendingIntent.getActivity(
+                        ctx,
+                        0,
+                        showIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(triggerAt, showPi);
+                am.setAlarmClock(info, pi);
+            } else if (exact) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (SecurityException se) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+        }
+    }
+}

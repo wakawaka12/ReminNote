@@ -1,0 +1,64 @@
+{
+  "id": "hajimi",
+  "name": "哈基米",
+  "subtitle": "Gemini 娘",
+  "tier": 1,
+  "renderer": "2d",
+  "defaultFacing": "right",
+  "hitBox": {
+    "x": 0.16,
+    "y": 0.08,
+    "w": 0.68,
+    "h": 0.88,
+    "headRatio": 0.44
+  },
+  "avatar": "avatar.webp",
+  "license": "CC BY-NC-SA 4.0",
+  "author": "CrossPet / 中文社区二创",
+  "states": {
+    "idle": {
+      "type": "image",
+      "file": "idle.webp"
+    },
+    "blink": {
+      "type": "image",
+      "file": "idle-2.webp"
+    },
+    "pet_head": {
+      "type": "image",
+      "file": "pat.webp"
+    },
+    "poke_body": {
+      "type": "image",
+      "file": "puffed.webp"
+    },
+    "drag": {
+      "type": "image",
+      "file": "surprised.webp"
+    },
+    "eat": {
+      "type": "image",
+      "file": "drink.webp"
+    },
+    "alert": {
+      "type": "image",
+      "file": "asking.webp"
+    },
+    "sleep": {
+      "type": "image",
+      "file": "sleeping.webp"
+    },
+    "watch_anime": {
+      "type": "image",
+      "file": "reading.webp"
+    },
+    "peek_left": {
+      "type": "image",
+      "file": "edge_left_peek.webp"
+    },
+    "peek_right": {
+      "type": "image",
+      "file": "edge_right_peek.webp"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ReminNote</string>
+    <string name="title_activity_main">ReminNote</string>
+    <string name="package_name">com.wakawaka12.reminnote.mobile</string>
+    <string name="custom_url_scheme">com.wakawaka12.reminnote.mobile</string>
+    <string name="widget_label">ReminNote 今日日程</string>
+    <string name="widget_description">展示今日待办与下一条提醒，支持桌面直接勾选打卡与快速记录</string>
+</resources>

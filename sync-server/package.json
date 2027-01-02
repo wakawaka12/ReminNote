@@ -1,0 +1,15 @@
+{
+  "name": "reminnote-sync-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ReminNote cross-device incremental sync server (SQLite WAL + attachments + quick-action)",
+  "main": "./src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/server.test.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0"
+  }
+}

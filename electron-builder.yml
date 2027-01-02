@@ -1,0 +1,22 @@
+appId: com.wakawaka12.reminnote
+productName: ReminNote
+electronDist: node_modules/electron/dist
+directories:
+  output: release
+files:
+  - out/**/*
+  - resources/**/*
+  - '!resources/pets/**'
+  - package.json
+extraResources:
+  - from: resources/pets
+    to: pets
+asar: true
+win:
+  icon: resources/icon.png
+  signAndEditExecutable: false
+  target:
+    - target: dir
+      arch:
+        - x64
+artifactName: ${productName}-v${version}-win-${arch}-portable.${ext}

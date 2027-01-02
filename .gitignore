@@ -1,0 +1,46 @@
+# 依赖与构建产物
+node_modules/
+out/
+dist/
+release/
+.vite/
+*.tsbuildinfo
+
+# 本地个人数据与备份（严禁提交）
+.devdata/
+data/
+_archive/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+backups/
+attachments/
+
+# 环境与密钥
+.env
+.env.*
+!.env.example
+endpoints.json
+*.pem
+*.key
+.keystore/
+*.jks
+*.keystore
+keystore.properties
+*.apk
+
+# Android / Capacitor 本地构建产物
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/app/src/main/assets/public/
+mobile/android/capacitor-cordova-android-plugins/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db

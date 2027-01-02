@@ -1,0 +1,6 @@
+{
+  "bangumiApiProxyBase": "https://proxy.example.com/bgm-api",
+  "bangumiWebProxyBase": "https://proxy.example.com/bgm",
+  "bangumiImgProxyPrefix": "https://proxy.example.com/bgm-img",
+  "bangumiScheduleMapUrl": "https://proxy.example.com/bgm-api/schedule-map"
+}
