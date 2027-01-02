@@ -127,7 +127,7 @@ export function SparksTab({
                 <button
                   type="button"
                   onClick={() => void onPromoteToTask(note)}
-                  className="h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1"
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1"
                   style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                 >
                   <CalendarPlus size={13} />
@@ -136,7 +136,7 @@ export function SparksTab({
                 <button
                   type="button"
                   onClick={() => void onArchiveNote(note.id)}
-                  className="h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1"
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
                 >
                   <Archive size={13} />
@@ -145,7 +145,7 @@ export function SparksTab({
                 <button
                   type="button"
                   onClick={() => void onDismissNote(note.id)}
-                  className="h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 ml-auto"
+                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 ml-auto"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   <Trash2 size={13} />
@@ -178,7 +178,7 @@ export function SparksTab({
                   <button
                     type="button"
                     onClick={() => void onRestoreNote(note.id)}
-                    className="h-7 px-2.5 rounded-lg font-semibold"
+                    className="min-h-[36px] px-3 rounded-lg font-semibold"
                     style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
                   >
                     恢复

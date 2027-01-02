@@ -104,7 +104,7 @@ export function CaptureView({ state }: { state: AppState }): React.JSX.Element {
                 void window.reminnote.hideCapture(text)
               }
             }}
-            className="flex-1 bg-transparent outline-none text-[15px] font-semibold"
+            className="flex-1 bg-transparent text-[15px] font-semibold"
             style={{ color: 'var(--text-main)' }}
           />
           <button

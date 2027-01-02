@@ -267,12 +267,12 @@ export function ScheduleTab({
                   {c && c.oneOffOpen > 0 ? (
                     <span
                       className="w-1.5 h-1.5 rounded-full"
-                      style={{ background: active ? '#fff' : 'var(--accent)' }}
+                      style={{ background: active ? 'var(--on-accent)' : 'var(--accent)' }}
                     />
                   ) : c && c.open > 0 ? (
                     <span
                       className="w-1.5 h-1.5 rounded-full opacity-45"
-                      style={{ background: active ? '#fff' : 'var(--text-muted)' }}
+                      style={{ background: active ? 'var(--on-accent)' : 'var(--text-muted)' }}
                     />
                   ) : null}
                 </span>
@@ -302,7 +302,7 @@ export function ScheduleTab({
             <button
               type="button"
               onClick={() => void onDeferAllOverdue()}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+              className="min-h-[36px] px-3 rounded-lg text-xs font-semibold"
               style={{ background: 'var(--urgent-soft)', color: 'var(--urgent)' }}
             >
               全部移至今天
@@ -326,7 +326,7 @@ export function ScheduleTab({
                   <button
                     type="button"
                     onClick={() => void onDeferTask(t.id)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0"
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-semibold shrink-0"
                     style={{ background: 'var(--surface)', color: 'var(--accent)' }}
                   >
                     移至今天
@@ -421,7 +421,6 @@ function TaskCard({
 
   return (
     <div
-      onClick={() => onEdit(task)}
       className="card p-3 flex items-center gap-3 btn-press"
       style={{
         opacity: done ? 0.56 : 1,
@@ -430,10 +429,7 @@ function TaskCard({
     >
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          void onToggle(task.id)
-        }}
+        onClick={() => void onToggle(task.id)}
         className="w-10 h-10 -ml-2 -my-1.5 flex items-center justify-center shrink-0"
         aria-label={done ? '标为未完成' : '标为已完成'}
       >
@@ -442,14 +438,18 @@ function TaskCard({
           style={{
             background: done ? 'var(--ok)' : 'transparent',
             border: done ? '2px solid var(--ok)' : task.urgent ? '2px solid var(--urgent)' : '2px solid var(--border-strong)',
-            color: 'var(--on-accent)'
+            color: 'var(--on-ok)'
           }}
         >
           {done && <Check size={14} strokeWidth={3} />}
         </span>
       </button>
 
-      <div className="flex-1 min-w-0">
+      <button
+        type="button"
+        onClick={() => onEdit(task)}
+        className="flex-1 min-w-0 text-left"
+      >
         <div
           className={`text-[15px] font-semibold leading-snug break-words ${done ? 'line-through' : ''}`}
         >
@@ -485,7 +485,7 @@ function TaskCard({
             </span>
           )}
         </div>
-      </div>
+      </button>
 
       {task.imagePath && (
         <AttachmentThumb fileName={task.imagePath} className="w-11 h-11" onPreview={onPreviewImage} />

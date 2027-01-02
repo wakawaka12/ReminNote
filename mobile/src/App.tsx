@@ -713,7 +713,7 @@ export function App() {
           className="fixed right-5 bottom-[calc(76px+max(env(safe-area-inset-bottom,0px),var(--rn-inset-bottom,0px)))] w-14 h-14 rounded-full flex items-center justify-center shadow-lg btn-press z-30"
           style={{
             background: tab === 'sparks' ? 'var(--spark)' : 'var(--accent)',
-            color: tab === 'sparks' ? '#fff' : 'var(--on-accent)'
+            color: tab === 'sparks' ? 'var(--on-spark)' : 'var(--on-accent)'
           }}
           aria-label="快速记录"
         >
@@ -739,6 +739,7 @@ export function App() {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
+                aria-current={active ? 'page' : undefined}
                 className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold btn-press"
                 style={{
                   color: active

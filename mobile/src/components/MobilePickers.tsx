@@ -71,6 +71,9 @@ export function MobileDatePickerButton({
           onClick={() => setOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="选择日期"
             className="w-full max-w-lg rounded-t-[24px] p-4 pt-2.5 space-y-3 safe-bottom"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}
@@ -226,6 +229,9 @@ export function MobileTimePickerButton({
           onClick={() => setOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
             className="w-full max-w-lg rounded-t-[24px] p-4 pt-2.5 space-y-3 safe-bottom"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}
@@ -388,6 +394,9 @@ export function MobileSelectButton<T extends string>({
           onClick={() => setOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
             className="w-full max-w-lg rounded-t-[24px] p-4 space-y-2.5 safe-bottom max-h-[70vh] overflow-y-auto"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}

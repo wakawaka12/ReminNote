@@ -15,7 +15,7 @@ SYNC_PORT=18770
 SYNC_DATA_DIR=./data
 SYNC_TOKEN=replace-with-a-random-token-at-least-16-chars
 SYNC_TRUST_PROXY=1               # 仅在 Nginx 等可信反代后开启
-SYNC_CORS_ORIGIN=*               # 可选，限制允许跨域来源
+SYNC_CORS_ORIGIN=*               # 公网部署建议收紧为具体来源域名（留 * 仅适合受控/本地调试）
 SYNC_MAX_ATTACHMENTS_BYTES=209715200
 ```
 

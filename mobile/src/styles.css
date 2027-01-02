@@ -22,6 +22,7 @@
   --on-spark: #ffffff;
   --spark-soft: rgba(124, 58, 237, 0.11);
   --ok: #059669;
+  --on-ok: #ffffff;
   --ok-soft: rgba(5, 150, 105, 0.12);
   --nav-bg: rgba(255, 255, 255, 0.92);
   --shadow: 0 2px 10px rgba(28, 25, 23, 0.05);
@@ -49,6 +50,7 @@
   --on-spark: #18181b;
   --spark-soft: rgba(167, 139, 250, 0.16);
   --ok: #34d399;
+  --on-ok: #052e16;
   --ok-soft: rgba(52, 211, 153, 0.16);
   --nav-bg: rgba(24, 24, 29, 0.92);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
@@ -92,6 +94,10 @@ body,
 
 .btn-press:active {
   transform: scale(0.97);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 :focus-visible {

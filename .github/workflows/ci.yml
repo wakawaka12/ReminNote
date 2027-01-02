@@ -57,3 +57,35 @@ jobs:
 
       - name: Mobile typecheck and public build
         run: npm --prefix mobile run typecheck && npm --prefix mobile run build:public
+
+  android-native:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install mobile dependencies
+        run: npm ci --prefix mobile
+
+      - name: Build mobile web bundle (public)
+        run: npm --prefix mobile run build:public
+
+      - name: Sync Capacitor Android assets
+        run: npx --prefix mobile cap sync android
+
+      - name: Compile Android Java & run JVM unit tests
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:compileDebugJavaWithJavac :app:testDebugUnitTest --no-daemon

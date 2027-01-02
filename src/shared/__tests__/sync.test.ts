@@ -4,9 +4,11 @@ import {
   buildBasicAuthHeader,
   decodeSyncPairingCode,
   dedupeRepeatOpenTasks,
+  detectImageMagic,
   encodeSyncPairingCode,
   encodeWebDavPairingCode,
   isSafeAttachmentFileName,
+  isValidImageMagicBytes,
   mergeSyncAnime,
   mergeSyncNotes,
   mergeSyncSettings,
@@ -255,5 +257,31 @@ describe('shared/sync', () => {
     expect(normalizeSyncServerUrl('https://example.com/')).toBe('https://example.com')
     expect(normalizeSyncServerUrl('http://192.168.1.10:8787/')).toBe('http://192.168.1.10:8787')
     expect(normalizeSyncServerUrl('http://127.0.0.1:8787')).toBe('http://127.0.0.1:8787')
+  })
+
+  it('detectImageMagic 准确识别 PNG/JPEG/WEBP/GIF 并拒绝伪造与截断字节', () => {
+    expect(detectImageMagic(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toEqual({
+      ext: '.png',
+      mime: 'image/png'
+    })
+    expect(detectImageMagic(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toEqual({
+      ext: '.jpg',
+      mime: 'image/jpeg'
+    })
+    expect(
+      detectImageMagic(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]))
+    ).toEqual({ ext: '.webp', mime: 'image/webp' })
+    expect(detectImageMagic(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]))).toEqual({
+      ext: '.gif',
+      mime: 'image/gif'
+    })
+    expect(detectImageMagic(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]))).toEqual({
+      ext: '.gif',
+      mime: 'image/gif'
+    })
+    expect(detectImageMagic(new Uint8Array([0x89, 0x50, 0x4e]))).toBeNull()
+    expect(detectImageMagic(new Uint8Array([0x3c, 0x73, 0x76, 0x67, 0x3e]))).toBeNull()
+    expect(isValidImageMagicBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true)
+    expect(isValidImageMagicBytes(new Uint8Array([0x00, 0x01, 0x02]))).toBe(false)
   })
 })

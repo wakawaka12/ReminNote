@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import dayjs from 'dayjs'
+import { detectImageMagic } from '../shared/sync'
 import type { NoteItem } from '../shared/types'
 import type { DataPaths } from './paths'
 
@@ -9,27 +10,7 @@ const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 
 function detectImageExt(buf: Buffer): string | null {
-  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
-    return '.png'
-  }
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return '.jpg'
-  }
-  if (
-    buf.length >= 12 &&
-    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    buf.subarray(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return '.webp'
-  }
-  if (
-    buf.length >= 6 &&
-    (buf.subarray(0, 6).toString('ascii') === 'GIF87a' ||
-      buf.subarray(0, 6).toString('ascii') === 'GIF89a')
-  ) {
-    return '.gif'
-  }
-  return null
+  return detectImageMagic(buf)?.ext ?? null
 }
 
 /**

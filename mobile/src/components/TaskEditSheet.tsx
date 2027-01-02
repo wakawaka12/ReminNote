@@ -60,6 +60,9 @@ export function TaskEditSheet({ task, onClose, onSave, onDelete, onPreviewImage 
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="编辑计划"
         className="w-full max-w-lg rounded-t-[24px] p-4 space-y-3 safe-bottom max-h-[88vh] overflow-y-auto"
         style={{ background: 'var(--surface)', color: 'var(--text)' }}
         onClick={(e) => e.stopPropagation()}
@@ -80,7 +83,7 @@ export function TaskEditSheet({ task, onClose, onSave, onDelete, onPreviewImage 
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="w-full px-3 py-2.5 rounded-xl text-[15px] outline-none"
+          className="w-full px-3 py-2.5 rounded-xl text-[15px]"
           style={{
             background: 'var(--surface-subtle)',
             border: '1px solid var(--border)',

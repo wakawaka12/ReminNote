@@ -11,11 +11,27 @@ def appLabelOverride = project.findProperty("appLabel") ?: "ReminNote"
 def versionNameProp = project.findProperty("versionNameOverride") ?: "2.5.0"
 def versionCodeProp = (project.findProperty("versionCodeOverride") ?: "20500").toString().toInteger()
 
+def generatedLicensesDir = layout.buildDirectory.dir("generated/reminnoteLicenses")
+
+tasks.register('copyOpenSourceLicenses', Copy) {
+    from(rootProject.file('../../LICENSE'))
+    from(rootProject.file('../../NOTICE.md'))
+    from(rootProject.file('../../ASSETS-LICENSE.md'))
+    into(generatedLicensesDir.map { it.dir('licenses') })
+}
+
+preBuild.dependsOn(tasks.named('copyOpenSourceLicenses'))
+
 android {
     namespace "com.wakawaka12.reminnote.mobile"
     compileSdk rootProject.ext.compileSdkVersion
     buildFeatures {
         buildConfig true
+    }
+    sourceSets {
+        main {
+            assets.srcDirs += generatedLicensesDir
+        }
     }
     defaultConfig {
         applicationId "com.wakawaka12.reminnote.mobile"

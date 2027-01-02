@@ -116,6 +116,9 @@ export function QuickCaptureSheet({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="快速记录"
         className="w-full max-w-lg rounded-t-[24px] p-4 space-y-3 safe-bottom"
         style={{ background: 'var(--surface)', color: 'var(--text)' }}
         onClick={(e) => e.stopPropagation()}
@@ -167,7 +170,7 @@ export function QuickCaptureSheet({
               ? '例：明天 12:30 吃维生素'
               : '记录想法或链接…'
           }
-          className="w-full rounded-2xl p-3 text-[15px] leading-relaxed outline-none resize-none"
+          className="w-full rounded-2xl p-3 text-[15px] leading-relaxed resize-none"
           style={{
             background: 'var(--surface-subtle)',
             color: 'var(--text)',
@@ -267,7 +270,7 @@ export function QuickCaptureSheet({
             className="h-10 px-5 rounded-xl text-sm font-semibold disabled:opacity-40 btn-press"
             style={{
               background: mode === 'task' ? 'var(--accent)' : 'var(--spark)',
-              color: mode === 'task' ? 'var(--on-accent)' : '#fff'
+              color: mode === 'task' ? 'var(--on-accent)' : 'var(--on-spark)'
             }}
           >
             {busy ? '保存中' : mode === 'task' ? '添加计划' : '存灵感'}

@@ -75,6 +75,14 @@ public class ReminNoteNativePlugin extends Plugin {
             .writeTimeout(20, TimeUnit.SECONDS)
             .build();
 
+    static OkHttpClient getSharedHttpClient() {
+        return SHARED_HTTP_CLIENT;
+    }
+
+    static ExecutorService getBackgroundExecutor() {
+        return HTTP_EXECUTOR;
+    }
+
     @PluginMethod
     public void syncNativeState(PluginCall call) {
         Context ctx = getContext();

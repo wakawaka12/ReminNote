@@ -15,7 +15,8 @@ import {
   RefreshCw,
   ShieldAlert,
   SunMoon,
-  Tv
+  Tv,
+  X
 } from 'lucide-react'
 import { parseDayBoundaryHour } from '@shared/date'
 import { decodeSyncPairingCode, normalizeSyncServerUrl, type SyncPairingPayload } from '@shared/sync'
@@ -69,6 +70,8 @@ export function SettingsTab({
   onToast
 }: Props) {
   const [subPage, setSubPage] = useState<SettingsSubPage>(null)
+  const [licenseOpen, setLicenseOpen] = useState(false)
+  useBackHandler(licenseOpen, () => setLicenseOpen(false), 80)
   useEffect(() => {
     if (initialSubPage) {
       setSubPage(initialSubPage)
@@ -224,10 +227,10 @@ export function SettingsTab({
             <button
               type="button"
               onClick={() => void onUpdateSetting('cloudSyncEnabled', syncEnabled ? '0' : '1')}
-              className="px-3 py-1 rounded-full text-xs font-semibold"
+              className="min-h-[36px] px-3 rounded-full text-xs font-semibold"
               style={{
                 background: syncEnabled ? 'var(--anime)' : 'var(--surface-subtle)',
-                color: syncEnabled ? '#fff' : 'var(--text-sub)'
+                color: syncEnabled ? 'var(--on-anime)' : 'var(--text-sub)'
               }}
             >
               {syncEnabled ? '已启用' : '已关闭'}
@@ -238,7 +241,7 @@ export function SettingsTab({
             <button
               type="button"
               onClick={() => void refreshHealth()}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+              className="min-h-[36px] px-3 rounded-lg text-xs font-semibold"
               style={{ background: 'var(--surface-subtle)', color: 'var(--anime)' }}
             >
               刷新
@@ -257,7 +260,7 @@ export function SettingsTab({
                   key={m}
                   type="button"
                   onClick={() => void onUpdateSetting('cloudSyncMode', m)}
-                  className="flex-1 h-8 rounded-xl font-semibold"
+                  className="flex-1 min-h-[36px] rounded-xl font-semibold"
                   style={{
                     background: syncMode === m ? 'var(--anime-soft)' : 'var(--surface-subtle)',
                     color: syncMode === m ? 'var(--anime)' : 'var(--text-sub)'
@@ -274,14 +277,14 @@ export function SettingsTab({
                 value={pairInput}
                 onChange={(e) => setPairInput(e.target.value)}
                 placeholder="RNPAIR: 配对码"
-                className="flex-1 h-9 px-3 rounded-xl text-xs outline-none"
+                className="flex-1 h-9 px-3 rounded-xl text-xs"
                 style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
               />
               <button
                 type="button"
                 onClick={() => void handleImportPairing()}
-                className="h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1 text-white shrink-0"
-                style={{ background: 'var(--anime)' }}
+                className="h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0"
+                style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
               >
                 <ClipboardPaste size={13} />
                 导入
@@ -295,7 +298,7 @@ export function SettingsTab({
                   value={davUrlDraft}
                   onChange={(e) => setDavUrlDraft(e.target.value)}
                   placeholder="https://dav.jianguoyun.com/dav/ReminNote"
-                  className="w-full h-9 px-3 rounded-xl outline-none"
+                  className="w-full h-9 px-3 rounded-xl"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
                 <input
@@ -303,7 +306,7 @@ export function SettingsTab({
                   value={davUserDraft}
                   onChange={(e) => setDavUserDraft(e.target.value)}
                   placeholder="账号"
-                  className="w-full h-9 px-3 rounded-xl outline-none"
+                  className="w-full h-9 px-3 rounded-xl"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
                 <input
@@ -311,7 +314,7 @@ export function SettingsTab({
                   value={davPassDraft}
                   onChange={(e) => setDavPassDraft(e.target.value)}
                   placeholder="应用密码"
-                  className="w-full h-9 px-3 rounded-xl outline-none"
+                  className="w-full h-9 px-3 rounded-xl"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
               </div>
@@ -322,7 +325,7 @@ export function SettingsTab({
                   value={urlDraft}
                   onChange={(e) => setUrlDraft(e.target.value)}
                   placeholder="服务器地址"
-                  className="w-full h-9 px-3 rounded-xl outline-none"
+                  className="w-full h-9 px-3 rounded-xl"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
                 <input
@@ -330,7 +333,7 @@ export function SettingsTab({
                   value={tokenDraft}
                   onChange={(e) => setTokenDraft(e.target.value)}
                   placeholder="Bearer Token"
-                  className="w-full h-9 px-3 rounded-xl outline-none tabular"
+                  className="w-full h-9 px-3 rounded-xl tabular"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
               </div>
@@ -390,7 +393,7 @@ export function SettingsTab({
                       })
                     }
                   }}
-                  className="h-8 px-3 rounded-lg font-semibold"
+                  className="min-h-[36px] px-3 rounded-lg font-semibold"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 >
                   保存
@@ -399,8 +402,8 @@ export function SettingsTab({
                   type="button"
                   disabled={syncing || !syncEnabled}
                   onClick={() => void onSyncNow()}
-                  className="h-8 px-3 rounded-lg font-semibold text-white flex items-center gap-1 disabled:opacity-50"
-                  style={{ background: 'var(--anime)' }}
+                  className="min-h-[36px] px-3 rounded-lg font-semibold flex items-center gap-1 disabled:opacity-50"
+                  style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
                 >
                   <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
                   同步
@@ -424,6 +427,11 @@ export function SettingsTab({
                     await refreshHealth()
                   }}
                 />
+                {/xiaomi|redmi|poco/i.test(health.manufacturer || '') && (
+                  <div className="px-2.5 text-[11px]" style={{ color: 'var(--accent)' }}>
+                    小米 / HyperOS 需在通知管理另开「悬浮通知」
+                  </div>
+                )}
                 {needsExactAlarmCheck && (
                   <HealthRow
                     ok={health.exactAlarmGranted}
@@ -550,10 +558,10 @@ export function SettingsTab({
               <button
                 type="button"
                 onClick={() => void onUpdateSetting('quietEnabled', quietEnabled ? '0' : '1')}
-                className="px-3 py-1 rounded-lg font-semibold"
+                className="min-h-[36px] px-3 rounded-lg font-semibold"
                 style={{
                   background: quietEnabled ? 'var(--spark)' : 'var(--surface-subtle)',
-                  color: quietEnabled ? '#fff' : 'var(--text-sub)'
+                  color: quietEnabled ? 'var(--on-spark)' : 'var(--text-sub)'
                 }}
               >
                 免打扰：{quietEnabled ? '开' : '关'}
@@ -563,14 +571,14 @@ export function SettingsTab({
                   value={quietStart}
                   onChange={(v) => void onUpdateSetting('quietStart', v)}
                   title="免打扰开始"
-                  className="h-8 px-2.5 rounded-lg text-xs"
+                  className="min-h-[36px] px-2.5 rounded-lg text-xs"
                 />
                 <span>—</span>
                 <MobileTimePickerButton
                   value={quietEnd}
                   onChange={(v) => void onUpdateSetting('quietEnd', v)}
                   title="免打扰结束"
-                  className="h-8 px-2.5 rounded-lg text-xs"
+                  className="min-h-[36px] px-2.5 rounded-lg text-xs"
                 />
               </div>
             </div>
@@ -586,7 +594,7 @@ export function SettingsTab({
                   value={bgmUser}
                   onChange={(e) => setBgmUser(e.target.value)}
                   placeholder="用户名 / UID"
-                  className="h-9 px-3 rounded-xl outline-none"
+                  className="h-9 px-3 rounded-xl"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
                 <input
@@ -594,7 +602,7 @@ export function SettingsTab({
                   value={bgmToken}
                   onChange={(e) => setBgmToken(e.target.value)}
                   placeholder="Access Token（可选）"
-                  className="h-9 px-3 rounded-xl outline-none"
+                  className="h-9 px-3 rounded-xl"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
                 <button
@@ -643,8 +651,8 @@ export function SettingsTab({
                     await onUpdateSetting('bangumiToken', bgmToken.trim())
                     onToast('已保存')
                   }}
-                  className="h-8 px-3.5 rounded-lg font-semibold text-white"
-                  style={{ background: 'var(--anime)' }}
+                  className="min-h-[36px] px-3.5 rounded-lg font-semibold"
+                  style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
                 >
                   保存
                 </button>
@@ -700,7 +708,7 @@ export function SettingsTab({
                     value={proxyApiDraft}
                     onChange={(e) => setProxyApiDraft(e.target.value)}
                     placeholder="API 反代 https://.../bgm-api"
-                    className="w-full h-9 px-3 rounded-xl outline-none"
+                    className="w-full h-9 px-3 rounded-xl"
                     style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                   />
                   <input
@@ -708,7 +716,7 @@ export function SettingsTab({
                     value={proxyWebDraft}
                     onChange={(e) => setProxyWebDraft(e.target.value)}
                     placeholder="网页反代 https://.../bgm"
-                    className="w-full h-9 px-3 rounded-xl outline-none"
+                    className="w-full h-9 px-3 rounded-xl"
                     style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                   />
                   <input
@@ -716,7 +724,7 @@ export function SettingsTab({
                     value={proxyImgDraft}
                     onChange={(e) => setProxyImgDraft(e.target.value)}
                     placeholder="封面反代 https://.../bgm-img"
-                    className="w-full h-9 px-3 rounded-xl outline-none"
+                    className="w-full h-9 px-3 rounded-xl"
                     style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                   />
                   <input
@@ -724,7 +732,7 @@ export function SettingsTab({
                     value={proxyMapDraft}
                     onChange={(e) => setProxyMapDraft(e.target.value)}
                     placeholder="放送表反代 https://.../schedule-map"
-                    className="w-full h-9 px-3 rounded-xl outline-none"
+                    className="w-full h-9 px-3 rounded-xl"
                     style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                   />
                   <div className="flex justify-end gap-1.5 pt-0.5">
@@ -739,7 +747,7 @@ export function SettingsTab({
                         setHasProxyOverride(false)
                         onToast('已恢复默认')
                       }}
-                      className="h-8 px-3 rounded-lg font-semibold"
+                      className="min-h-[36px] px-3 rounded-lg font-semibold"
                       style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
                     >
                       恢复默认
@@ -756,8 +764,8 @@ export function SettingsTab({
                         setHasProxyOverride(hasCustomEndpointsOverride())
                         onToast('已保存')
                       }}
-                      className="h-8 px-3.5 rounded-lg font-semibold text-white"
-                      style={{ background: 'var(--anime)' }}
+                      className="min-h-[36px] px-3.5 rounded-lg font-semibold"
+                      style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
                     >
                       保存
                     </button>
@@ -833,10 +841,63 @@ export function SettingsTab({
         </div>
       </div>
 
-      <div className="text-center text-[11px] tabular pt-1 space-y-0.5" style={{ color: 'var(--text-muted)' }}>
+      <button
+        type="button"
+        onClick={() => setLicenseOpen(true)}
+        className="w-full text-center text-[11px] tabular pt-1 space-y-0.5 rounded-xl py-2"
+        style={{ color: 'var(--text-muted)' }}
+      >
         <div>ReminNote v2.5.0</div>
-        <div>代码 GPL-3.0-or-later · 内置立绘 CC BY-NC-SA 4.0</div>
-      </div>
+        <div className="underline underline-offset-2">
+          代码 GPL-3.0-or-later · 内置立绘 CC BY-NC-SA 4.0
+        </div>
+      </button>
+
+      {licenseOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+          onClick={() => setLicenseOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="开源许可与署名"
+            className="w-full max-w-lg rounded-t-[24px] p-4 space-y-3 safe-bottom text-xs max-h-[75vh] overflow-y-auto"
+            style={{ background: 'var(--surface)', color: 'var(--text)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-bold">开源许可与署名</h3>
+              <button
+                type="button"
+                onClick={() => setLicenseOpen(false)}
+                className="w-9 h-9 rounded-full flex items-center justify-center"
+                style={{ background: 'var(--surface-subtle)', color: 'var(--text-sub)' }}
+                aria-label="关闭"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-2 leading-relaxed" style={{ color: 'var(--text-sub)' }}>
+              <div>
+                <span className="font-semibold" style={{ color: 'var(--text)' }}>源代码许可：</span>
+                GPL-3.0-or-later（GNU General Public License v3.0 or later）
+              </div>
+              <div>
+                <span className="font-semibold" style={{ color: 'var(--text)' }}>内置立绘：</span>
+                CC BY-NC-SA 4.0（独立于源代码许可）
+              </div>
+              <div>
+                <span className="font-semibold" style={{ color: 'var(--text)' }}>主要依赖：</span>
+                React、Capacitor、Tailwind CSS、OkHttp、AndroidX WorkManager、Lucide、Day.js、idb
+              </div>
+              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                完整 LICENSE、NOTICE.md、ASSETS-LICENSE.md 已随安装包附带于 assets/licenses/。
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -909,10 +970,10 @@ function HealthRow({
       <button
         type="button"
         onClick={() => void onAction()}
-        className="px-2.5 py-1 rounded-lg font-semibold shrink-0"
+        className="min-h-[36px] px-3 rounded-lg font-semibold shrink-0"
         style={{
           background: neutral ? 'var(--surface)' : ok ? 'var(--ok-soft)' : 'var(--urgent)',
-          color: neutral ? 'var(--anime)' : ok ? 'var(--ok)' : '#fff'
+          color: neutral ? 'var(--anime)' : ok ? 'var(--ok)' : 'var(--on-urgent)'
         }}
       >
         {actionLabel}

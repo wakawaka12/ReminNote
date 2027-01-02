@@ -11,10 +11,12 @@ import androidx.core.app.NotificationManagerCompat;
 
 import org.json.JSONObject;
 
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
+
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 
 public class ReminNoteActionReceiver extends BroadcastReceiver {
     public static final String ACTION_COMPLETE_TASK = BuildConfig.APPLICATION_ID + ".ACTION_COMPLETE_TASK";
@@ -107,8 +109,7 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
     private void pushQuickActionAsync(Context context, JSONObject payload) {
         final PendingResult pr = goAsync();
         final Context appCtx = context.getApplicationContext();
-        new Thread(() -> {
-            HttpURLConnection conn = null;
+        ReminNoteNativePlugin.getBackgroundExecutor().execute(() -> {
             try {
                 JSONObject cfg = ReminNoteStore.getSyncConfig(appCtx);
                 if (!cfg.optBoolean("enabled", false)) return;
@@ -118,26 +119,25 @@ public class ReminNoteActionReceiver extends BroadcastReceiver {
                 String token = cfg.optString("token", "").trim();
                 if (baseUrl.isEmpty() || token.length() < 16) return;
 
-                URL url = new URL(baseUrl + "/api/quick-action");
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(8000);
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Authorization", "Bearer " + token);
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-
                 byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write(bytes);
+                RequestBody body = RequestBody.create(
+                        bytes,
+                        MediaType.get("application/json; charset=utf-8")
+                );
+                Request request = new Request.Builder()
+                        .url(baseUrl + "/api/quick-action")
+                        .addHeader("Authorization", "Bearer " + token)
+                        .post(body)
+                        .build();
+                try (Response resp = ReminNoteNativePlugin.getSharedHttpClient().newCall(request).execute()) {
+                    // 消费响应体释放连接池
+                    if (resp.body() != null) resp.body().close();
                 }
-                conn.getResponseCode();
             } catch (Exception ignored) {
                 // 失败不影响本地 pending 队列，下次开 App 自动补同步
             } finally {
-                if (conn != null) conn.disconnect();
                 pr.finish();
             }
-        }).start();
+        });
     }
 }

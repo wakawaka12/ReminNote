@@ -242,8 +242,8 @@ export function AnimeTab({
             type="button"
             onClick={() => void handleSyncBangumi()}
             disabled={syncing}
-            className="h-9 px-3 rounded-full text-xs font-semibold text-white flex items-center gap-1 btn-press disabled:opacity-50"
-            style={{ background: 'var(--anime)' }}
+            className="h-9 px-3 rounded-full text-xs font-semibold flex items-center gap-1 btn-press disabled:opacity-50"
+            style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
           >
             <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} />
             同步
@@ -286,7 +286,7 @@ export function AnimeTab({
               setSortBy(v)
               setVisibleCount(MOBILE_ANIME_PAGE_SIZE)
             }}
-            className="h-7 px-2.5 rounded-xl text-xs font-semibold"
+            className="min-h-[36px] px-2.5 rounded-xl text-xs font-semibold"
           />
         </div>
       </div>
@@ -301,8 +301,8 @@ export function AnimeTab({
             <button
               type="button"
               onClick={() => void openCalendar()}
-              className="h-9 px-3.5 rounded-xl text-xs font-semibold text-white btn-press"
-              style={{ background: 'var(--anime)' }}
+              className="h-9 px-3.5 rounded-xl text-xs font-semibold btn-press"
+              style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
             >
               本季新番
             </button>
@@ -381,8 +381,8 @@ export function AnimeTab({
                       <button
                         type="button"
                         onClick={() => void handleWatch(item)}
-                        className="h-9 px-3.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1 btn-press"
-                        style={{ background: 'var(--anime)' }}
+                        className="h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1 btn-press"
+                        style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
                       >
                         <Play size={12} fill="currentColor" />
                         看番
@@ -469,6 +469,9 @@ export function AnimeTab({
           onClick={() => setEditingAnime(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="番剧排期与状态"
             className="w-full max-w-lg rounded-t-[24px] p-4 pt-2.5 space-y-3 safe-bottom text-xs"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}
@@ -505,7 +508,7 @@ export function AnimeTab({
                   className="h-9 px-3 rounded-xl font-semibold btn-press"
                   style={{
                     background: editingAnime.collectionStatus === st ? 'var(--anime)' : 'var(--surface-subtle)',
-                    color: editingAnime.collectionStatus === st ? '#fff' : 'var(--text-sub)'
+                    color: editingAnime.collectionStatus === st ? 'var(--on-anime)' : 'var(--text-sub)'
                   }}
                 >
                   {label}
@@ -522,7 +525,7 @@ export function AnimeTab({
                     void onUpdateAnime(editingAnime.id, { weekday: idx })
                     setEditingAnime({ ...editingAnime, weekday: idx })
                   }}
-                  className="h-8 px-2.5 rounded-lg font-semibold btn-press"
+                  className="min-h-[36px] px-2.5 rounded-lg font-semibold btn-press"
                   style={{
                     background: editingAnime.weekday === idx ? 'var(--anime-soft)' : 'var(--surface-subtle)',
                     color: editingAnime.weekday === idx ? 'var(--anime)' : 'var(--text-sub)'
@@ -555,7 +558,7 @@ export function AnimeTab({
                       void onUpdateAnime(editingAnime.id, { subOffsetMin: m })
                       setEditingAnime({ ...editingAnime, subOffsetMin: m })
                     }}
-                    className="h-8 px-2 rounded-lg font-semibold tabular btn-press"
+                    className="min-h-[36px] px-2 rounded-lg font-semibold tabular btn-press"
                     style={{
                       background: editingAnime.subOffsetMin === m ? 'var(--accent)' : 'var(--surface-subtle)',
                       color: editingAnime.subOffsetMin === m ? 'var(--on-accent)' : 'var(--text-sub)'
@@ -577,7 +580,7 @@ export function AnimeTab({
                     void onUpdateAnime(editingAnime.id, { watchedEp: next })
                     setEditingAnime({ ...editingAnime, watchedEp: next })
                   }}
-                  className="w-8 h-8 rounded-lg font-bold"
+                  className="w-9 h-9 rounded-lg font-bold"
                   style={{ background: 'var(--surface-subtle)' }}
                 >
                   -
@@ -590,7 +593,7 @@ export function AnimeTab({
                     void onUpdateAnime(editingAnime.id, { watchedEp: next })
                     setEditingAnime({ ...editingAnime, watchedEp: next })
                   }}
-                  className="w-8 h-8 rounded-lg font-bold"
+                  className="w-9 h-9 rounded-lg font-bold"
                   style={{ background: 'var(--surface-subtle)' }}
                 >
                   +
@@ -608,7 +611,7 @@ export function AnimeTab({
                     void onUpdateAnime(editingAnime.id, { totalEp: val })
                     setEditingAnime({ ...editingAnime, totalEp: val })
                   }}
-                  className="w-16 h-8 px-2 rounded-lg text-center tabular outline-none"
+                  className="w-16 h-9 px-2 rounded-lg text-center tabular"
                   style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
                 />
                 <button
@@ -618,7 +621,7 @@ export function AnimeTab({
                     void onUpdateAnime(editingAnime.id, { pinned: next })
                     setEditingAnime({ ...editingAnime, pinned: next })
                   }}
-                  className="h-8 px-2.5 rounded-lg font-semibold"
+                  className="min-h-[36px] px-2.5 rounded-lg font-semibold"
                   style={{
                     background: editingAnime.pinned ? 'var(--accent-soft)' : 'var(--surface-subtle)',
                     color: editingAnime.pinned ? 'var(--accent)' : 'var(--text-sub)'
@@ -639,6 +642,9 @@ export function AnimeTab({
           onClick={() => setDiscoverOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="当季新番与搜索"
             className="w-full max-w-lg rounded-t-[24px] p-4 space-y-3 safe-bottom h-[84vh] flex flex-col"
             style={{ background: 'var(--surface)', color: 'var(--text)' }}
             onClick={(e) => e.stopPropagation()}
@@ -662,14 +668,14 @@ export function AnimeTab({
                 onChange={(e) => setSearchKey(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void runSearch()}
                 placeholder="输入番名搜索 Bangumi…"
-                className="flex-1 h-10 px-3 rounded-xl text-sm outline-none"
+                className="flex-1 h-10 px-3 rounded-xl text-sm"
                 style={{ background: 'var(--surface-subtle)', color: 'var(--text)' }}
               />
               <button
                 type="button"
                 onClick={() => void runSearch()}
-                className="h-10 px-4 rounded-xl text-sm font-semibold text-white"
-                style={{ background: 'var(--anime)' }}
+                className="h-10 px-4 rounded-xl text-sm font-semibold"
+                style={{ background: 'var(--anime)', color: 'var(--on-anime)' }}
               >
                 搜索
               </button>
@@ -680,10 +686,10 @@ export function AnimeTab({
                   key={String(d)}
                   type="button"
                   onClick={() => setDiscoverDay(d)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0"
+                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold shrink-0"
                   style={{
                     background: discoverDay === d ? 'var(--anime)' : 'var(--surface-subtle)',
-                    color: discoverDay === d ? '#fff' : 'var(--text-sub)'
+                    color: discoverDay === d ? 'var(--on-anime)' : 'var(--text-sub)'
                   }}
                 >
                   {d === 'all' ? '全部' : WEEKDAY_NAMES[d]}
@@ -723,7 +729,7 @@ export function AnimeTab({
                         type="button"
                         disabled={exists}
                         onClick={() => void onSubscribe(c)}
-                        className="h-8 px-3 rounded-lg text-xs font-semibold shrink-0 disabled:opacity-50"
+                        className="min-h-[36px] px-3 rounded-lg text-xs font-semibold shrink-0 disabled:opacity-50"
                         style={{
                           background: exists ? 'var(--surface)' : 'var(--anime)',
                           color: exists ? 'var(--text-muted)' : 'var(--on-anime)'
